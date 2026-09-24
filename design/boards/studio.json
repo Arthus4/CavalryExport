@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "name": "studio",
+  "title": "Studio",
+  "description": "Écrans actuels et états de studio, données fictives.",
+  "order": 10,
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "studio"
+      ]
+    ]
+  },
+  "nodes": [
+    {
+      "frame": "studio/editor"
+    },
+    {
+      "frame": "studio/mobile"
+    },
+    {
+      "frame": "studio/import"
+    },
+    {
+      "frame": "studio/export"
+    }
+  ]
+}

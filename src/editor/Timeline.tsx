@@ -1,0 +1,670 @@
+import { AddTrackActions } from './AddTrackMenu';
+import AudioWaveform from './AudioWaveform';
+import { detectMediaType } from './media';
+import TrackName from './TrackName';
+import { Fragment, useState, useEffect, useLayoutEffect, useRef } from 'react';
+import type { Composition, MotionBlock, MediaBlock, Interaction } from './types';
+import I from './Icons';
+import { useCatalog } from '../templates/Catalog';
+import { laneOf } from './utils';
+function MotionTLBlock({
+  block,
+  comp,
+  selected,
+  isPlaying,
+  pxPerSec,
+  onMouseDown,
+  onDoubleClick,
+}: {
+  block: MotionBlock;
+  comp: Composition;
+  selected: boolean;
+  isPlaying?: boolean;
+  pxPerSec: number;
+  onMouseDown: (e: React.MouseEvent, type: Interaction['type']) => void;
+  onDoubleClick: () => void;
+}) {
+  const w = Math.max(block.duration * pxPerSec - 4, 20);
+  return (
+    <div
+      className="timeline-clip"
+      onMouseDown={(e) => {
+        e.stopPropagation();
+        onMouseDown(e, 'move');
+      }}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        onDoubleClick();
+      }}
+      style={{
+        position: 'absolute',
+        left: block.startTime * pxPerSec + 2,
+        top: 'var(--space-1)',
+        bottom: 'var(--space-1)',
+        width: w,
+        borderRadius: 'var(--radius-compact)',
+        boxSizing: 'border-box',
+        background: selected
+          ? comp.color + '88'
+          : isPlaying
+            ? comp.color + '99'
+            : comp.color + '55',
+        border: `1px solid ${comp.color}${selected || isPlaying ? '' : '88'}`,
+        boxShadow: selected ? `inset 0 0 0 1px ${comp.color}` : 'none',
+        cursor: 'grab',
+        userSelect: 'none',
+        display: 'flex',
+        alignItems: 'stretch',
+        overflow: 'hidden',
+        transition: 'background 0.07s',
+      }}
+    >
+      <div
+        style={{
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          overflow: 'hidden',
+          padding: '0 var(--space-2)',
+          minWidth: 0,
+        }}
+      >
+        <span
+          style={{
+            fontSize: 11,
+            fontWeight: 500,
+            color: selected ? '#fff' : comp.color,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {comp.name}
+        </span>
+        {w > 90 && (
+          <span
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: 9,
+              color: selected ? '#fff8' : comp.color + '88',
+              marginLeft: 5,
+              flexShrink: 0,
+            }}
+          >
+            {block.duration.toFixed(1)}s
+          </span>
+        )}
+      </div>
+      <div
+        onMouseDown={(e) => {
+          e.stopPropagation();
+          onMouseDown(e, 'resize-right');
+        }}
+        className="clip-handle"
+        style={{
+          width: 16,
+          flexShrink: 0,
+          cursor: 'ew-resize',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: selected ? 1 : 0.5,
+        }}
+      >
+        <div
+          style={{
+            width: 3,
+            height: 20,
+            borderRadius: 3,
+            background: '#ffffff88',
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function MediaTLBlock({
+  block,
+  color,
+  icon,
+  selected,
+  isPlaying,
+  pxPerSec,
+  onMouseDown,
+  onDoubleClick,
+}: {
+  block: MediaBlock;
+  color: string;
+  icon: React.ReactNode;
+  selected: boolean;
+  isPlaying?: boolean;
+  pxPerSec: number;
+  onMouseDown: (e: React.MouseEvent, type: Interaction['type']) => void;
+  onDoubleClick: () => void;
+}) {
+  return (
+    <div
+      className="timeline-clip"
+      onMouseDown={(e) => {
+        e.stopPropagation();
+        onMouseDown(e, 'move');
+      }}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        onDoubleClick();
+      }}
+      style={{
+        position: 'absolute',
+        left: block.startTime * pxPerSec + 2,
+        top: 'var(--space-1)',
+        bottom: 'var(--space-1)',
+        width: Math.max(block.duration * pxPerSec - 4, 20),
+        borderRadius: 'var(--radius-compact)',
+        boxSizing: 'border-box',
+        background: selected ? color + 'aa' : isPlaying ? color + '77' : color + '44',
+        border: `1px solid ${color}${selected || isPlaying ? '' : '77'}`,
+        boxShadow: selected ? `inset 0 0 0 1px ${color}` : 'none',
+        cursor: 'grab',
+        userSelect: 'none',
+        display: 'flex',
+        alignItems: 'stretch',
+        overflow: 'hidden',
+      }}
+    >
+      {block.track === 'audio' && (
+        <AudioWaveform
+          source={block.source}
+          offset={block.sourceOffset ?? 0}
+          duration={block.duration}
+        />
+      )}
+      <div
+        style={{
+          position: 'relative',
+          zIndex: 1,
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 5,
+          alignSelf: block.track === 'audio' ? 'flex-start' : undefined,
+          paddingTop: block.track === 'audio' ? 'var(--space-1)' : undefined,
+          overflow: 'hidden',
+          padding: '0 var(--space-2)',
+          minWidth: 0,
+        }}
+      >
+        <span style={{ color: selected ? '#fff' : color, flexShrink: 0 }}>{icon}</span>
+        <span
+          style={{
+            fontSize: 11,
+            color: selected ? '#fff' : 'var(--color-text-dim)',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {block.linkId ? '↔ ' : ''}
+          {block.name}
+        </span>
+      </div>
+      <div
+        onMouseDown={(e) => {
+          e.stopPropagation();
+          onMouseDown(e, 'resize-right');
+        }}
+        className="clip-handle"
+        style={{
+          width: 16,
+          flexShrink: 0,
+          cursor: 'ew-resize',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: selected ? 1 : 0.5,
+        }}
+      >
+        <div
+          style={{
+            width: 3,
+            height: 20,
+            borderRadius: 3,
+            background: '#ffffff88',
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+type Block = MotionBlock | MediaBlock;
+export default function Timeline({
+  trackCounts,
+  onAddTrack,
+  onRemoveTrack,
+  trackNames,
+  onRenameTrack,
+  motionBlocks,
+  overlayBlocks,
+  audioBlocks,
+  videoMediaBlocks,
+  currentTime,
+  selectedId,
+  pxPerSec,
+  onSeek,
+  onStartInteraction,
+  onSelectBlock,
+  onDoubleClickBlock,
+  onWheelZoom,
+  scrollRef,
+  onDropAsset,
+  onSelectLane,
+  onMoveLane,
+  activeLane,
+}: {
+  onRemoveTrack: (group: 'video' | 'audio', lane: number) => void;
+  trackCounts: { video: number; audio: number };
+  onAddTrack: (group: 'video' | 'audio') => void;
+  trackNames: string[];
+  onRenameTrack: (index: number, name: string) => void;
+  motionBlocks: MotionBlock[];
+  overlayBlocks: MediaBlock[];
+  audioBlocks: MediaBlock[];
+  videoMediaBlocks: MediaBlock[];
+  currentTime: number;
+  selectedId: string | null;
+  pxPerSec: number;
+  onSeek: (time: number) => void;
+  onSelectBlock: (id: string | null) => void;
+  onStartInteraction: (ia: Omit<Interaction, 'origMotion' | 'origMedia'>) => void;
+  onDoubleClickBlock: (id: string, track: Interaction['track']) => void;
+  onWheelZoom: (e: WheelEvent) => void;
+  scrollRef: React.RefObject<HTMLDivElement | null>;
+  onDropAsset: (e: React.DragEvent, time: number, lane: number) => void;
+  onSelectLane: (lane: number) => void;
+  onMoveLane: (id: string, lane: number) => void;
+  activeLane: number;
+}) {
+  const { library } = useCatalog(),
+    root = useRef<HTMLDivElement>(null);
+  const [activeGroup, setActiveGroup] = useState<'video' | 'audio'>('video');
+  const [scrollLeft, setScrollLeft] = useState(0),
+    [hover, setHover] = useState<string | null>(null);
+  const [viewportWidth, setViewportWidth] = useState(0),
+    [extent, setExtent] = useState(30);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const measure = () => setViewportWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [scrollRef]);
+  const menu = useRef<HTMLDivElement>(null);
+  const [context, setContext] = useState<{
+    x: number;
+    y: number;
+    track: { group: 'video' | 'audio'; lane: number } | null;
+  } | null>(null);
+  const contextTrack = context?.track;
+  useLayoutEffect(() => {
+    const panel = menu.current;
+    if (!panel || !context) return;
+    panel.showPopover();
+    const { width, height } = panel.getBoundingClientRect();
+    panel.style.left = Math.max(8, Math.min(context.x, window.innerWidth - width - 8)) + 'px';
+    panel.style.top = Math.max(8, Math.min(context.y, window.innerHeight - height - 8)) + 'px';
+    panel.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+  }, [context]);
+  const pan = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    left: number;
+    top: number;
+  } | null>(null);
+  const [panning, setPanning] = useState(false);
+  const blocks: Block[] = [...motionBlocks, ...overlayBlocks, ...videoMediaBlocks, ...audioBlocks];
+  const selectedBlock = blocks.find((b) => b.id === selectedId);
+  const highlightedGroup = selectedBlock
+    ? 'track' in selectedBlock && selectedBlock.track === 'audio'
+      ? 'audio'
+      : 'video'
+    : activeGroup;
+  const selectTrack = (group: 'video' | 'audio', lane: number) => {
+    setActiveGroup(group);
+    onSelectLane(lane);
+    onSelectBlock(null);
+  };
+  const contentEnd = Math.max(30, ...blocks.map((b) => b.startTime + b.duration + 4));
+  // Keep a viewport of empty time ahead, without rendering off-screen ruler marks.
+  const requiredEnd = Math.max(
+    contentEnd,
+    currentTime + 4,
+    (scrollLeft + viewportWidth * 2) / pxPerSec,
+  );
+  const end = Math.max(extent, requiredEnd),
+    step = Math.max(1, Math.ceil(60 / pxPerSec));
+  useLayoutEffect(() => {
+    setExtent((previous) => Math.max(previous, requiredEnd));
+  }, [requiredEnd]);
+  const firstTick = Math.max(0, Math.floor(scrollLeft / pxPerSec / step));
+  const tickCount = Math.ceil(viewportWidth / pxPerSec / step) + 2;
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    el.addEventListener('wheel', onWheelZoom, { passive: false });
+    return () => el.removeEventListener('wheel', onWheelZoom);
+  }, [onWheelZoom]);
+  const timeAt = (x: number) =>
+    Math.max(
+      0,
+      (x -
+        (scrollRef.current?.getBoundingClientRect().left ?? 0) +
+        (scrollRef.current?.scrollLeft ?? 0) -
+        100) /
+        pxPerSec,
+    );
+  const scrub = (e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    onSeek(timeAt(e.clientX));
+    const move = (e: MouseEvent) => onSeek(timeAt(e.clientX)),
+      up = () => {
+        window.removeEventListener('mousemove', move);
+        window.removeEventListener('mouseup', up);
+      };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  };
+  const start = (e: React.MouseEvent, type: Interaction['type'], b: Block) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    setActiveGroup('track' in b && b.track === 'audio' ? 'audio' : 'video');
+    onSelectBlock(b.id);
+    onSelectLane(laneOf(b));
+    onStartInteraction({
+      type,
+      blockId: b.id,
+      track: 'compId' in b ? 'motion' : b.track,
+      startX: e.clientX,
+      origStartTime: b.startTime,
+      origDuration: b.duration,
+    });
+  };
+  const accepts = (e: React.DragEvent, group: 'video' | 'audio') => {
+    const types = Array.from(e.dataTransfer.types);
+    if (types.includes('Files')) {
+      const files = Array.from(e.dataTransfer.items).filter((item) => item.kind === 'file');
+      return (
+        files.length > 0 &&
+        files.every((item) => {
+          const type = detectMediaType(item.getAsFile() ?? { name: '', type: item.type });
+          return group === 'audio' ? type === 'music' : type === 'video' || type === 'image';
+        })
+      );
+    }
+    return group === 'audio'
+      ? types.includes('sourcetype-music')
+      : types.some((type) =>
+          ['comptrack-video', 'comptrack-overlay', 'sourcetype-video', 'sourcetype-image'].includes(
+            type,
+          ),
+        );
+  };
+  const countFor = (group: 'video' | 'audio') =>
+    Math.max(
+      1,
+      trackCounts[group],
+      ...blocks
+        .filter((b) =>
+          group === 'audio'
+            ? 'track' in b && b.track === 'audio'
+            : !('track' in b) || b.track !== 'audio',
+        )
+        .map((b) => laneOf(b) + 1),
+    );
+  return (
+    <div
+      ref={root}
+      className="universal-timeline"
+      onContextMenu={(e) => {
+        if ((e.target as Element).closest('.timeline-context-menu')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const row = (e.target as Element).closest<HTMLElement>('[data-media-group]');
+        setContext({
+          x: e.clientX,
+          y: e.clientY,
+          track: row
+            ? {
+                group: row.dataset.mediaGroup as 'video' | 'audio',
+                lane: Number(row.dataset.lane),
+              }
+            : null,
+        });
+      }}
+    >
+      <div ref={menu} popover="auto" className="timeline-context-menu" aria-label="Track actions">
+        <AddTrackActions
+          onAdd={(group) => {
+            menu.current?.hidePopover();
+            onAddTrack(group);
+          }}
+        />
+        {contextTrack && (
+          <>
+            <button
+              disabled={
+                countFor(contextTrack.group) <= 1 ||
+                blocks.some(
+                  (b) =>
+                    laneOf(b) === contextTrack.lane &&
+                    (contextTrack.group === 'audio'
+                      ? 'track' in b && b.track === 'audio'
+                      : !('track' in b) || b.track !== 'audio'),
+                )
+              }
+              onClick={() => {
+                menu.current?.hidePopover();
+                onRemoveTrack(contextTrack.group, contextTrack.lane);
+              }}
+            >
+              <I.Trash /> Delete {contextTrack.group} track {contextTrack.lane + 1}
+            </button>
+            <small>
+              Remove clips before deleting a track. At least one track of each type is kept.
+            </small>
+          </>
+        )}
+      </div>
+      <div className="universal-ruler">
+        <div className="universal-track-label" aria-hidden="true" />
+        <div className="universal-ruler-scale" onMouseDown={scrub}>
+          {Array.from({ length: tickCount }, (_, i) => (firstTick + i) * step).map((t) => (
+            <span key={t} style={{ left: t * pxPerSec - scrollLeft }}>
+              {t}s
+            </span>
+          ))}
+          <i style={{ left: currentTime * pxPerSec - scrollLeft }} />
+        </div>
+      </div>
+      <div
+        ref={scrollRef}
+        className="universal-track-scroll"
+        data-panning={panning || undefined}
+        onPointerDown={(e) => {
+          if (
+            e.button !== 0 ||
+            !(e.target instanceof Element) ||
+            !e.target.classList.contains('universal-track-content')
+          )
+            return;
+          const el = e.currentTarget;
+          pan.current = {
+            id: e.pointerId,
+            x: e.clientX,
+            y: e.clientY,
+            left: el.scrollLeft,
+            top: el.scrollTop,
+          };
+          el.setPointerCapture(e.pointerId);
+          setPanning(true);
+          e.preventDefault();
+        }}
+        onPointerMove={(e) => {
+          const p = pan.current;
+          if (!p || p.id !== e.pointerId) return;
+          e.currentTarget.scrollLeft = p.left - (e.clientX - p.x);
+          e.currentTarget.scrollTop = p.top - (e.clientY - p.y);
+        }}
+        onPointerUp={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId))
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          pan.current = null;
+          setPanning(false);
+        }}
+        onPointerCancel={() => {
+          pan.current = null;
+          setPanning(false);
+        }}
+        onLostPointerCapture={() => {
+          pan.current = null;
+          setPanning(false);
+        }}
+        onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
+      >
+        <div className="universal-tracks" style={{ minWidth: end * pxPerSec + 160 }}>
+          {(['video', 'audio'] as const).map((group) => (
+            <Fragment key={group}>
+              {Array.from({ length: countFor(group) }, (_, index) => {
+                const lane = group === 'video' ? countFor(group) - 1 - index : index;
+                const name = trackNames[lane] ?? 'Track ' + (lane + 1);
+                return (
+                  <div
+                    className="universal-track"
+                    key={group + lane}
+                    data-media-group={group}
+                    data-lane={lane}
+                    data-active={lane === activeLane && group === highlightedGroup}
+                  >
+                    <div className="universal-track-label" onClick={() => selectTrack(group, lane)}>
+                      <span className="track-type-badge" aria-hidden="true">
+                        {group === 'audio' ? <I.Music /> : <I.Track />}
+                      </span>
+                      <TrackName name={name} onRename={(name) => onRenameTrack(lane, name)} />
+                    </div>
+                    <div
+                      className="universal-track-content"
+                      data-drop-lane={lane}
+                      data-drop-track={group === 'audio' ? 'audio' : 'video'}
+                      data-drop-hover={hover === group + lane || undefined}
+                      onDragOver={(e) => {
+                        e.stopPropagation();
+                        if (accepts(e, group)) {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'copy';
+                          setHover(group + lane);
+                        } else {
+                          e.dataTransfer.dropEffect = 'none';
+                          setHover(null);
+                        }
+                      }}
+                      onDragLeave={(e) => {
+                        if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+                          setHover(null);
+                      }}
+                      onDrop={(e) => {
+                        setHover(null);
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (accepts(e, group)) onDropAsset(e, timeAt(e.clientX), lane);
+                      }}
+                      onMouseDown={(e) => {
+                        if (e.button === 0 && e.target === e.currentTarget) {
+                          selectTrack(group, lane);
+                        }
+                      }}
+                    >
+                      {blocks
+                        .filter(
+                          (b) =>
+                            laneOf(b) === lane &&
+                            (group === 'audio'
+                              ? 'track' in b && b.track === 'audio'
+                              : !('track' in b) || b.track !== 'audio'),
+                        )
+                        .map((b) => (
+                          <div
+                            key={b.id}
+                            data-block-id={b.id}
+                            tabIndex={0}
+                            aria-label={
+                              'Bloc : ' +
+                              ('compId' in b
+                                ? library.find((c) => c.id === b.compId)?.name
+                                : b.name)
+                            }
+                            onKeyDown={(e) => {
+                              if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onMoveLane(
+                                  b.id,
+                                  Math.max(
+                                    0,
+                                    Math.min(
+                                      trackNames.length - 1,
+                                      lane +
+                                        (e.key === 'ArrowUp' ? -1 : 1) *
+                                          (group === 'video' ? -1 : 1),
+                                    ),
+                                  ),
+                                );
+                              }
+                            }}
+                          >
+                            {'compId' in b ? (
+                              (() => {
+                                const comp = library.find((c) => c.id === b.compId);
+                                return comp ? (
+                                  <MotionTLBlock
+                                    block={b}
+                                    comp={comp}
+                                    selected={selectedId === b.id}
+                                    pxPerSec={pxPerSec}
+                                    onMouseDown={(e, type) => start(e, type, b)}
+                                    onDoubleClick={() => onDoubleClickBlock(b.id, 'motion')}
+                                  />
+                                ) : null;
+                              })()
+                            ) : (
+                              <MediaTLBlock
+                                block={b}
+                                color={
+                                  b.source?.type === 'music' || b.track === 'audio'
+                                    ? '#62caa6'
+                                    : '#e6aa62'
+                                }
+                                icon={b.track === 'audio' ? <I.Music /> : <I.Vid />}
+                                selected={selectedId === b.id}
+                                pxPerSec={pxPerSec}
+                                onMouseDown={(e, type) => start(e, type, b)}
+                                onDoubleClick={() => onDoubleClickBlock(b.id, b.track)}
+                              />
+                            )}
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </Fragment>
+          ))}
+          <div className="universal-playhead" style={{ left: 100 + currentTime * pxPerSec }} />
+        </div>
+      </div>
+    </div>
+  );
+}

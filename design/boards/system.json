@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "system",
+  "title": "Design system",
+  "description": "Primitives de production et états partagés, en clair et sombre.",
+  "order": 16,
+  "auto": false,
+  "layout": { "rows": [["system"]] },
+  "nodes": [{ "frame": "system/controls" }]
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "workspace",
+  "title": "Projets",
+  "description": "Écrans actuels et états de workspace, données fictives.",
+  "order": 14,
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "workspace"
+      ]
+    ]
+  },
+  "nodes": [
+    {
+      "frame": "workspace/projects"
+    },
+    {
+      "frame": "workspace/empty"
+    }
+  ]
+}

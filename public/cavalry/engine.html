@@ -1,0 +1,9 @@
+﻿<!doctype html><html><head><meta charset="utf-8"><title>Cavalry renderer</title></head><body><canvas id="canvas"></canvas><script type="module">
+import { openScene } from '/cavalry/session.js';
+let session;
+window.engine = {
+  async open(scene) { session?.dispose(); session = null; session = await openScene(document.getElementById('canvas'), scene); session.setValues(scene.values || {}); await session.render(session.metadata.start); return session.metadata; },
+  async frame(frame) { await session.render(frame); return document.getElementById('canvas').toDataURL('image/png').split(',')[1]; },
+  text(node) { return session.readText(node); },
+};
+</script></body></html>

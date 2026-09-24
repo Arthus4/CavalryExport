@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "name": "admin",
+  "title": "Administration",
+  "description": "Écrans actuels et états de admin, données fictives.",
+  "order": 12,
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "admin"
+      ]
+    ]
+  },
+  "nodes": [
+    {
+      "frame": "admin/clients"
+    },
+    {
+      "frame": "admin/templates"
+    },
+    {
+      "frame": "admin/assets"
+    },
+    {
+      "frame": "admin/assistants"
+    },
+    {
+      "frame": "admin/access"
+    },
+    {
+      "frame": "admin/teams"
+    },
+    {
+      "frame": "admin/invite"
+    }
+  ]
+}

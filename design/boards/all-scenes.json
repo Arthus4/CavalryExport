@@ -1,0 +1,295 @@
+{
+  "version": 1,
+  "name": "all-scenes",
+  "auto": true,
+  "nodes": [
+    {
+      "key": "n_rkn6f318mp2xp",
+      "frame": "cavalry/companion",
+      "x": 404,
+      "y": 3035,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_3o0df3tcv83x",
+      "frame": "cavalry/projects",
+      "x": 948,
+      "y": 3035,
+      "w": 1280,
+      "h": 800
+    },
+    {
+      "key": "n_147jc5b1oddp25",
+      "frame": "cavalry/security",
+      "x": 2381,
+      "y": 3035,
+      "w": 1280,
+      "h": 800
+    },
+    {
+      "key": "n_1ytgnjk1x9z6he",
+      "frame": "cavalry/sign-in",
+      "x": 3815,
+      "y": 3035,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_jv1888zm8a8a",
+      "frame": "access/expired",
+      "x": 404,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_up6xod1l9j8bj",
+      "frame": "access/unavailable",
+      "x": 934,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_10itrvyghcbbg",
+      "frame": "account/assistant",
+      "x": 404,
+      "y": 1012,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_utttm98y49ar",
+      "frame": "account/profile",
+      "x": 934,
+      "y": 1012,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_do9uksj5w60e",
+      "frame": "account/security",
+      "x": 1464,
+      "y": 1012,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_ljasgauctduw",
+      "frame": "account/self-hosted",
+      "x": 1994,
+      "y": 1012,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_1dexw9c4pgrn6",
+      "frame": "admin/access",
+      "x": 404,
+      "y": 2023,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_25i4tzsh7yad",
+      "frame": "admin/assets",
+      "x": 934,
+      "y": 2023,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_mt1yk31t3she9",
+      "frame": "admin/assistants",
+      "x": 1464,
+      "y": 2023,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_90asce1iorkkc",
+      "frame": "admin/clients",
+      "x": 1994,
+      "y": 2023,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_wrg4kdbooq2n",
+      "frame": "admin/invite",
+      "x": 2524,
+      "y": 2023,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_iuet7e4ziawo",
+      "frame": "admin/teams",
+      "x": 3054,
+      "y": 2023,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_1v8bmuvg5wklx",
+      "frame": "admin/templates",
+      "x": 3584,
+      "y": 2023,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_15xsh4wq3pvdu",
+      "frame": "companion/activity",
+      "x": 404,
+      "y": 4046,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_8nmr4o1gblq62",
+      "frame": "companion/empty",
+      "x": 934,
+      "y": 4046,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_k3ridx1ke00jb",
+      "frame": "companion/error",
+      "x": 1464,
+      "y": 4046,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_1u8qlhfu09k81",
+      "frame": "companion/messaging",
+      "x": 1994,
+      "y": 4046,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_uomyhu1uqhm2o",
+      "frame": "companion/model",
+      "x": 2524,
+      "y": 4046,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_vuvmrs1u1kjxm",
+      "frame": "companion/settings",
+      "x": 3054,
+      "y": 4046,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_1qclqfw1n2s3y6",
+      "frame": "companion/update",
+      "x": 3584,
+      "y": 4046,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_64eg3u1y4tm20",
+      "frame": "studio/editor",
+      "x": 404,
+      "y": 6025,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_1lwsqa71jzik19",
+      "frame": "studio/export",
+      "x": 934,
+      "y": 6025,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_5jtg2er95tv8",
+      "frame": "studio/import",
+      "x": 1464,
+      "y": 6025,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_iryv7vnki9nt",
+      "frame": "studio/mobile",
+      "x": 1994,
+      "y": 6025,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_2d036zbof4i1",
+      "frame": "workspace/empty",
+      "x": 404,
+      "y": 9016,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_1qm4mt4mphuca",
+      "frame": "workspace/projects",
+      "x": 934,
+      "y": 9016,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_1gqk9e814frr76",
+      "frame": "components/ui/variants",
+      "x": 0,
+      "y": 5058,
+      "w": 1280,
+      "h": 800
+    },
+    {
+      "key": "n_1mfnk80c1is5e",
+      "frame": "studio-v1/editor",
+      "x": 404,
+      "y": 7037,
+      "w": 1280,
+      "h": 800
+    },
+    {
+      "key": "n_1wd5zxhgvmbk7",
+      "frame": "studio-v1/export",
+      "x": 1838,
+      "y": 7037,
+      "w": 1280,
+      "h": 800
+    },
+    {
+      "key": "n_506enwop85ge",
+      "frame": "studio-v1/import",
+      "x": 3271,
+      "y": 7037,
+      "w": 1280,
+      "h": 800
+    },
+    {
+      "key": "n_tz8zvl11xpvgj",
+      "frame": "studio-v1/mobile",
+      "x": 4705,
+      "y": 7037,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_w3vsvefw6ceg",
+      "frame": "system/controls",
+      "x": 0,
+      "y": 8048,
+      "w": 1280,
+      "h": 800
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+Écrans actuels, avec composants réels et données fictives. Les formulaires illustrent le parcours sans authentifier personne. L’accueil est affiché dans son mode de stockage navigateur ; la découverte du compagnon est désactivée dans cette démonstration. Le démarrage du compagnon est un état terminal simulé. Aucun fichier n’est créé et aucun rendu n’est lancé depuis ce tableau.

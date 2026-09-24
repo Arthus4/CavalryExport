@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "name": "archive",
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "studio-v1"
+      ]
+    ]
+  },
+  "nodes": [
+    {
+      "key": "n_gwij7n13nr4ip",
+      "frame": "studio-v1/editor",
+      "x": 404,
+      "y": 0,
+      "w": 1280,
+      "h": 800
+    },
+    {
+      "key": "n_1lytc1uqoea00",
+      "frame": "studio-v1/mobile",
+      "x": 1838,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_2cl6jjpbykal",
+      "frame": "studio-v1/import",
+      "x": 2381,
+      "y": 0,
+      "w": 1280,
+      "h": 800
+    },
+    {
+      "key": "n_pfed3a1c9adno",
+      "frame": "studio-v1/export",
+      "x": 3815,
+      "y": 0,
+      "w": 1280,
+      "h": 800
+    }
+  ],
+  "order": 90,
+  "title": "Archives",
+  "description": "Références visuelles figées avant consolidation UI."
+}

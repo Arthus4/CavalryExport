@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "name": "cavalry-export",
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "cavalry",
+        "studio",
+        "companion",
+        "account",
+        "admin"
+      ]
+    ]
+  },
+  "nodes": [
+    {
+      "key": "n_14n7h3eqnv92g",
+      "frame": "cavalry/sign-in",
+      "x": 404,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_15dzjr91y9s6uf",
+      "frame": "cavalry/security",
+      "x": 934,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_1c3hf9x1hjvjw7",
+      "frame": "cavalry/projects",
+      "x": 1478,
+      "y": 0,
+      "w": 1280,
+      "h": 800
+    },
+    {
+      "key": "n_1brf7et172f5pj",
+      "frame": "cavalry/companion",
+      "x": 2911,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_ssii40182xnki",
+      "frame": "studio/editor",
+      "x": 4089,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_ef8yka12meb88",
+      "frame": "companion/activity",
+      "x": 6797,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_r2h4y311gz7vt",
+      "frame": "account/profile",
+      "x": 7975,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_195liboxhavs6",
+      "frame": "admin/clients",
+      "x": 10683,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    }
+  ],
+  "order": 1,
+  "title": "Cavalry Export",
+  "description": "Écrans actuels avec composants réels et données de démonstration, sans connexion au compte."
+}

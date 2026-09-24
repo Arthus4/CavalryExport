@@ -1,0 +1,1 @@
+Écrans de production avec données de démonstration en mémoire. Aucun accès au compte, aux fichiers, au compagnon ni à un modèle. Les actions qui nécessitent le serveur affichent une erreur de prévisualisation ; seules les interactions locales sont fonctionnelles.

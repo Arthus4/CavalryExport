@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "name": "account",
+  "title": "Compte",
+  "description": "Écrans actuels et états de account, données fictives.",
+  "order": 11,
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "account"
+      ]
+    ]
+  },
+  "nodes": [
+    {
+      "frame": "account/profile"
+    },
+    {
+      "frame": "account/security"
+    },
+    {
+      "frame": "account/assistant"
+    },
+    {
+      "frame": "account/self-hosted"
+    }
+  ]
+}

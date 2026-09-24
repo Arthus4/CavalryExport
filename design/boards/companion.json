@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "name": "companion",
+  "title": "Companion",
+  "description": "Écrans actuels et états de companion, données fictives.",
+  "order": 13,
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "companion"
+      ]
+    ]
+  },
+  "nodes": [
+    {
+      "frame": "companion/activity"
+    },
+    {
+      "frame": "companion/settings"
+    },
+    {
+      "frame": "companion/model"
+    },
+    {
+      "frame": "companion/messaging"
+    },
+    {
+      "frame": "companion/empty"
+    },
+    {
+      "frame": "companion/error"
+    },
+    {
+      "frame": "companion/update"
+    }
+  ]
+}

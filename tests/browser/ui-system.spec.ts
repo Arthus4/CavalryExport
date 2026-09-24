@@ -1,0 +1,215 @@
+import { test, expect, type Page } from '@playwright/test';
+
+async function fixture(page: Page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/auth/session', (r) =>
+    r.fulfill({
+      json: { email: 'ui@example.test', owner: true, configured: true },
+    }),
+  );
+  await page.route('**/api/deployment', (r) =>
+    r.fulfill({ json: { mode: 'standalone', projectStorage: 'local' } }),
+  );
+  await page.route('**/api/templates', (r) => r.fulfill({ json: [] }));
+  await page.route('**/api/auth/profile', (r) =>
+    r.fulfill({
+      json: {
+        email: 'ui@example.test',
+        name: 'Design fixture',
+        company: 'Cavalry',
+        provider: '',
+        model: '',
+      },
+    }),
+  );
+  await page.route('**/api/auth/accounts', (r) =>
+    r.fulfill({
+      json: {
+        accounts: [
+          {
+            email: 'client@example.test',
+            owner: false,
+            status: 'active',
+            sessions: 1,
+          },
+          {
+            email: 'ui@example.test',
+            owner: true,
+            status: 'active',
+            sessions: 1,
+          },
+        ],
+      },
+    }),
+  );
+}
+
+test('shared headers, keyboard menu and account/admin layouts work in both themes and narrow screens', async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto('/');
+  const trigger = page.getByLabel('Settings', { exact: true });
+  await trigger.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: 'Administration' })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(page.getByRole('menu')).toBeHidden();
+  await trigger.click();
+  await page.getByRole('heading', { name: 'Your projects' }).click();
+  await expect(page.getByRole('menu')).toBeHidden();
+  for (const theme of ['dark', 'light']) {
+    if (theme === 'light')
+      await page.getByRole('button', { name: 'Switch to light theme' }).click();
+    const homeHeader = await page.locator('.ui-header').boundingBox();
+    await trigger.click();
+    await page.getByRole('menuitem', { name: 'My account' }).click();
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Design fixture');
+    expect(await page.locator('.ui-header').boundingBox()).toEqual(homeHeader);
+    await page.screenshot({
+      path: '.cache/ui-account-' + theme + '.png',
+      fullPage: true,
+    });
+    for (const width of [320, 768, 1920]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      if (width === 320)
+        await expect(page.getByLabel('Name', { exact: true })).toHaveCSS('font-size', '16px');
+      await page.screenshot({
+        path: '.cache/ui-account-' + width + '-' + theme + '.png',
+        fullPage: true,
+      });
+    }
+    await page.getByRole('button', { name: 'Back to workspace' }).click();
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await trigger.click();
+    await page.getByRole('menuitem', { name: 'Administration' }).click();
+    await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible();
+    expect(await page.locator('.ui-header').boundingBox()).toEqual(homeHeader);
+    await page.screenshot({
+      path: '.cache/ui-admin-' + theme + '.png',
+      fullPage: true,
+    });
+    await page.getByRole('button', { name: 'Invite client', exact: true }).click();
+    await expect(page.getByLabel('Client email', { exact: true })).toBeFocused();
+    await page.setViewportSize({ width: 320, height: 650 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({
+      path: '.cache/ui-admin-mobile-' + theme + '.png',
+      fullPage: true,
+    });
+    await page.getByRole('button', { name: 'Back to workspace' }).click();
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+});
+
+test('minimal credentials retain accessible names and round gaps; notifications float above the page without moving fields', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/auth/session', (r) =>
+    r.fulfill({ json: { email: null, configured: true } }),
+  );
+  await page.setViewportSize({ width: 520, height: 620 });
+  await page.goto('/');
+  const email = page.getByLabel('Email address'),
+    password = page.getByLabel('Password', { exact: true });
+  await expect(email).toBeVisible();
+  await expect(password).toBeVisible();
+  const e = await email.boundingBox(),
+    p = await password.boundingBox();
+  expect(p!.y - e!.y - e!.height).toBe(10);
+  const before = await page.locator('.login-card').boundingBox();
+  await page.evaluate(() => window.dispatchEvent(new Event('auth-expired')));
+  const notice = page.getByRole('alert');
+  await expect(notice).toContainText('Your session expired');
+  expect(await page.locator('.login-card').boundingBox()).toEqual(before);
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme);
+    const box = await notice.boundingBox();
+    expect(Math.abs(box!.x - (520 - box!.width) / 2)).toBeLessThan(1);
+    expect(620 - box!.y - box!.height).toBe(20);
+    await page.screenshot({ path: '.cache/ui-login-alert-' + theme + '.png' });
+  }
+  await page.getByRole('button', { name: 'Dismiss notification' }).click();
+  await expect(notice).toHaveCount(0);
+});
+
+test('companion recovery returns to login and reports logout failures', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('fixture-initialized')) {
+      sessionStorage.setItem('cavalry-local-workspace', 'true');
+      sessionStorage.setItem('fixture-initialized', 'true');
+    }
+  });
+  await page.route('http://127.0.0.1:47831/**', (r) => r.abort());
+  await page.route('**/api/auth/session', (r) =>
+    r.fulfill({ json: { email: null, configured: true } }),
+  );
+  let attempts = 0;
+  await page.route('**/api/auth/logout', (r) => {
+    attempts++;
+    return r.fulfill(
+      attempts === 1
+        ? { status: 503, json: { error: 'Server unavailable.' } }
+        : { json: { ok: true } },
+    );
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Companion unavailable' })).toBeVisible();
+  await page.getByRole('button', { name: 'Return to login' }).click();
+  await expect(page.locator('.ui-toast')).toContainText('Server unavailable.');
+  await page.getByRole('button', { name: 'Return to login' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  expect(attempts).toBe(2);
+  expect(await page.evaluate(() => sessionStorage.getItem('cavalry-local-workspace'))).toBe(
+    'false',
+  );
+});
+
+test('dialog errors remain dismissible above a modal', async ({ page }) => {
+  await fixture(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New project', exact: true }).click();
+  await page.locator('.library-sidebar input[type="file"]').setInputFiles({
+    name: 'invalid.cv',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{}'),
+  });
+  await expect(page.getByRole('dialog', { name: 'Import template' })).toBeVisible();
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Invalid Cavalry');
+  const box = await alert.boundingBox();
+  expect(page.viewportSize()!.height - box!.y - box!.height).toBe(20);
+  await page.getByRole('button', { name: 'Dismiss notification' }).click({ timeout: 5000 });
+  await expect(alert).toHaveCount(0);
+});
+
+test('export dialog is named and fits narrow screens', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New project', exact: true }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export video' });
+  await expect(dialog).toBeVisible();
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(dialog).toBeVisible();
+    const box = await dialog.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(16);
+    expect(box!.width + box!.x).toBeLessThanOrEqual(width - 16);
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: '.cache/ui-export-' + width + '.png' });
+  }
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+});

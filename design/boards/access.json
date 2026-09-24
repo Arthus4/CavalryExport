@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "access",
+  "title": "Connexion",
+  "description": "Écrans actuels et états de access, données fictives.",
+  "order": 15,
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "access"
+      ]
+    ]
+  },
+  "nodes": [
+    {
+      "frame": "access/unavailable"
+    },
+    {
+      "frame": "access/expired"
+    }
+  ]
+}

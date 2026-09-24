@@ -1,0 +1,53 @@
+name: cavalry-local
+services:
+  node:
+    build: ../..
+    image: cavalry-node:local
+    command: ["node", "--experimental-strip-types", "scripts/start-local-node.mjs"]
+    init: true
+    restart: unless-stopped
+    ports: ["127.0.0.1:47831:3001"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=2g,uid=1000,gid=1000"]
+    shm_size: 1gb
+    environment:
+      CAVALRY_MODE: node
+      CAVALRY_AUTH_URL: ${CAVALRY_AUTH_URL:-}
+      AUTH_OWNER_EMAIL: ${AUTH_OWNER_EMAIL:?Set AUTH_OWNER_EMAIL in deploy/local/.env}
+      APP_URL: http://127.0.0.1:47831
+      AUTH_COOKIE_SECURE: "false"
+      PGHOST: postgres
+      PGDATABASE: cavalry
+      PGUSER: cavalry
+      PGPASSWORD_FILE: /run/cavalry/postgres_password
+    volumes:
+      - workspace:/app/data
+      - credentials:/run/cavalry:rw
+    depends_on:
+      postgres: {condition: service_started}
+  postgres:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cavalry
+      POSTGRES_USER: cavalry
+      POSTGRES_PASSWORD_FILE: /run/cavalry/postgres_password
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - credentials:/run/cavalry:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cavalry -d cavalry"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+volumes:
+  workspace: {}
+  credentials:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=1m,uid=1000,gid=1000,mode=0700"
+  postgres: {}

@@ -1,0 +1,16 @@
+name: default
+services:
+  app:
+    image: cavalry-webapp:latest
+    build: .
+    environment:
+      AUTH_OWNER_EMAIL: ${AUTH_OWNER_EMAIL:?Set AUTH_OWNER_EMAIL in .env}
+      APP_URL: ${APP_URL:-http://127.0.0.1:5173}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+    ports:
+      - "5173:3001"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    init: true
+    shm_size: 1gb

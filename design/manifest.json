@@ -1,0 +1,429 @@
+{
+  "project": {
+    "name": "Cavalry Export",
+    "description": "Cavalry Export : Studio de montage web, médias et rendu sur un compagnon local, avec assistant Hermes."
+  },
+  "boards": [
+    {
+      "name": "cavalry-export",
+      "title": "Cavalry Export",
+      "description": "Écrans actuels avec composants réels et données de démonstration, sans connexion au compte."
+    },
+    {
+      "name": "studio",
+      "title": "Studio",
+      "description": "Écrans actuels et états de studio, données fictives."
+    },
+    {
+      "name": "account",
+      "title": "Compte",
+      "description": "Écrans actuels et états de account, données fictives."
+    },
+    {
+      "name": "admin",
+      "title": "Administration",
+      "description": "Écrans actuels et états de admin, données fictives."
+    },
+    {
+      "name": "companion",
+      "title": "Companion",
+      "description": "Écrans actuels et états de companion, données fictives."
+    },
+    {
+      "name": "workspace",
+      "title": "Projets",
+      "description": "Écrans actuels et états de workspace, données fictives."
+    },
+    {
+      "name": "access",
+      "title": "Connexion",
+      "description": "Écrans actuels et états de access, données fictives."
+    },
+    {
+      "name": "system",
+      "title": "Design system",
+      "description": "Primitives de production et états partagés, en clair et sombre."
+    },
+    {
+      "name": "archive",
+      "title": "Archives",
+      "description": "Références visuelles figées avant consolidation UI."
+    }
+  ],
+  "scenes": [
+    {
+      "name": "access",
+      "frames": 2,
+      "note": "Écrans de production avec données de démonstration en mémoire. Aucun accès au compte, aux fichiers, au compagnon ni à un modèle. Les actions qui nécessitent le serveur affichent une erreur de prévisualisation ; seules les interactions locales sont fonctionnelles."
+    },
+    {
+      "name": "account",
+      "frames": 4,
+      "note": "Écrans de production avec données de démonstration en mémoire. Aucun accès au compte, aux fichiers, au compagnon ni à un modèle. Les actions qui nécessitent le serveur affichent une erreur de prévisualisation ; seules les interactions locales sont fonctionnelles."
+    },
+    {
+      "name": "admin",
+      "frames": 7,
+      "note": "Écrans de production avec données de démonstration en mémoire. Aucun accès au compte, aux fichiers, au compagnon ni à un modèle. Les actions qui nécessitent le serveur affichent une erreur de prévisualisation ; seules les interactions locales sont fonctionnelles."
+    },
+    {
+      "name": "cavalry",
+      "frames": 4,
+      "note": "Écrans actuels, avec composants réels et données fictives. Les formulaires illustrent le parcours sans authentifier personne. L’accueil est affiché dans son mode de stockage navigateur ; la découverte du compagnon est désactivée dans cette démonstration. Le démarrage du compagnon est un état terminal simulé. Aucun fichier n’est créé et aucun rendu n’est lancé depuis ce tableau."
+    },
+    {
+      "name": "companion",
+      "frames": 7,
+      "note": "Écrans de production avec données de démonstration en mémoire. Aucun accès au compte, aux fichiers, au compagnon ni à un modèle. Les actions qui nécessitent le serveur affichent une erreur de prévisualisation ; seules les interactions locales sont fonctionnelles."
+    },
+    {
+      "name": "components",
+      "frames": 1
+    },
+    {
+      "name": "studio",
+      "frames": 4,
+      "note": "Écrans de production avec données de démonstration en mémoire. Aucun accès au compte, aux fichiers, au compagnon ni à un modèle. Les actions qui nécessitent le serveur affichent une erreur de prévisualisation ; seules les interactions locales sont fonctionnelles."
+    },
+    {
+      "name": "studio-v1",
+      "frames": 4,
+      "note": "Référence visuelle figée avant consolidation. Capture sombre, non interactive ; le code complet avant modification est conservé dans `.cache/ui-refactor-before-2026-09-23/src`. Les vues actives continuent de partager les composants de production."
+    },
+    {
+      "name": "system",
+      "frames": 1
+    },
+    {
+      "name": "workspace",
+      "frames": 2,
+      "note": "Écrans de production avec données de démonstration en mémoire. Aucun accès au compte, aux fichiers, au compagnon ni à un modèle. Les actions qui nécessitent le serveur affichent une erreur de prévisualisation ; seules les interactions locales sont fonctionnelles."
+    }
+  ],
+  "frames": [
+    {
+      "id": "access/expired",
+      "file": "design/scenes/access/expired.tsx",
+      "kind": "tsx",
+      "scene": "access",
+      "title": "Session expired",
+      "viewport": "mobile",
+      "description": "Session expired — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "access/unavailable",
+      "file": "design/scenes/access/unavailable.tsx",
+      "kind": "tsx",
+      "scene": "access",
+      "title": "Companion unavailable",
+      "viewport": "mobile",
+      "description": "Companion unavailable — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "account/assistant",
+      "file": "design/scenes/account/assistant.tsx",
+      "kind": "tsx",
+      "scene": "account",
+      "title": "Assistants",
+      "viewport": "laptop",
+      "description": "Assistants — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "account/profile",
+      "file": "design/scenes/account/profile.tsx",
+      "kind": "tsx",
+      "scene": "account",
+      "title": "Profile",
+      "viewport": "laptop",
+      "description": "Profile — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "account/security",
+      "file": "design/scenes/account/security.tsx",
+      "kind": "tsx",
+      "scene": "account",
+      "title": "Security",
+      "viewport": "laptop",
+      "description": "Security — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "account/self-hosted",
+      "file": "design/scenes/account/self-hosted.tsx",
+      "kind": "tsx",
+      "scene": "account",
+      "title": "Self-hosted",
+      "viewport": "laptop",
+      "description": "Self-hosted — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "admin/access",
+      "file": "design/scenes/admin/access.tsx",
+      "kind": "tsx",
+      "scene": "admin",
+      "title": "Client · Access",
+      "viewport": "laptop",
+      "description": "Client · Access — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "admin/assets",
+      "file": "design/scenes/admin/assets.tsx",
+      "kind": "tsx",
+      "scene": "admin",
+      "title": "Client · Assets",
+      "viewport": "laptop",
+      "description": "Client · Assets — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "admin/assistants",
+      "file": "design/scenes/admin/assistants.tsx",
+      "kind": "tsx",
+      "scene": "admin",
+      "title": "Client · Assistants",
+      "viewport": "laptop",
+      "description": "Client · Assistants — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "admin/clients",
+      "file": "design/scenes/admin/clients.tsx",
+      "kind": "tsx",
+      "scene": "admin",
+      "title": "Clients",
+      "viewport": "laptop",
+      "description": "Clients — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "admin/invite",
+      "file": "design/scenes/admin/invite.tsx",
+      "kind": "tsx",
+      "scene": "admin",
+      "title": "Invite client",
+      "viewport": "laptop",
+      "description": "Invite client — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "admin/teams",
+      "file": "design/scenes/admin/teams.tsx",
+      "kind": "tsx",
+      "scene": "admin",
+      "title": "Teams & requests",
+      "viewport": "laptop",
+      "description": "Teams & requests — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "admin/templates",
+      "file": "design/scenes/admin/templates.tsx",
+      "kind": "tsx",
+      "scene": "admin",
+      "title": "Client · Templates",
+      "viewport": "laptop",
+      "description": "Client · Templates — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "cavalry/companion",
+      "file": "design/scenes/cavalry/companion.tsx",
+      "kind": "tsx",
+      "scene": "cavalry",
+      "title": "Companion · starting",
+      "viewport": "mobile",
+      "description": "Écran réel de démarrage du compagnon, état de chargement simulé."
+    },
+    {
+      "id": "cavalry/projects",
+      "file": "design/scenes/cavalry/projects.tsx",
+      "kind": "tsx",
+      "scene": "cavalry",
+      "title": "Your projects",
+      "viewport": "laptop",
+      "description": "Accueil existant avec projets fictifs, recherche et tri locaux."
+    },
+    {
+      "id": "cavalry/security",
+      "file": "design/scenes/cavalry/security.tsx",
+      "kind": "tsx",
+      "scene": "cavalry",
+      "title": "Security code",
+      "viewport": "mobile",
+      "description": "Saisie native du code de sécurité dans six cases."
+    },
+    {
+      "id": "cavalry/sign-in",
+      "file": "design/scenes/cavalry/sign-in.tsx",
+      "kind": "tsx",
+      "scene": "cavalry",
+      "title": "Sign in",
+      "viewport": "mobile",
+      "description": "Connexion au Studio, démonstration sans authentification."
+    },
+    {
+      "id": "companion/activity",
+      "file": "design/scenes/companion/activity.tsx",
+      "kind": "tsx",
+      "scene": "companion",
+      "title": "Activity",
+      "viewport": "mobile",
+      "description": "Activity — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "companion/empty",
+      "file": "design/scenes/companion/empty.tsx",
+      "kind": "tsx",
+      "scene": "companion",
+      "title": "Activity · Empty",
+      "viewport": "mobile",
+      "description": "Activity · Empty — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "companion/error",
+      "file": "design/scenes/companion/error.tsx",
+      "kind": "tsx",
+      "scene": "companion",
+      "title": "Activity · Offline",
+      "viewport": "mobile",
+      "description": "Activity · Offline — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "companion/messaging",
+      "file": "design/scenes/companion/messaging.tsx",
+      "kind": "tsx",
+      "scene": "companion",
+      "title": "Messaging",
+      "viewport": "mobile",
+      "description": "Messaging — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "companion/model",
+      "file": "design/scenes/companion/model.tsx",
+      "kind": "tsx",
+      "scene": "companion",
+      "title": "Model",
+      "viewport": "mobile",
+      "description": "Model — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "companion/settings",
+      "file": "design/scenes/companion/settings.tsx",
+      "kind": "tsx",
+      "scene": "companion",
+      "title": "Settings",
+      "viewport": "mobile",
+      "description": "Settings — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "companion/update",
+      "file": "design/scenes/companion/update.tsx",
+      "kind": "tsx",
+      "scene": "companion",
+      "title": "Update available",
+      "viewport": "mobile",
+      "description": "Update available — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "components/ui/variants",
+      "file": "design/components/ui/variants.tsx",
+      "kind": "tsx",
+      "scene": "components",
+      "title": "Shared UI contract",
+      "viewport": "laptop",
+      "description": "Production primitives: controls, disabled/error states, focus, progress and empty-state hierarchy."
+    },
+    {
+      "id": "studio-v1/editor",
+      "file": "design/scenes/studio-v1/editor.tsx",
+      "kind": "tsx",
+      "scene": "studio-v1",
+      "title": "Studio · v1",
+      "viewport": "laptop",
+      "description": "Frozen visual baseline before UI consolidation; non-interactive dark capture."
+    },
+    {
+      "id": "studio-v1/export",
+      "file": "design/scenes/studio-v1/export.tsx",
+      "kind": "tsx",
+      "scene": "studio-v1",
+      "title": "Export · v1",
+      "viewport": "laptop",
+      "description": "Frozen visual baseline before UI consolidation; non-interactive dark capture."
+    },
+    {
+      "id": "studio-v1/import",
+      "file": "design/scenes/studio-v1/import.tsx",
+      "kind": "tsx",
+      "scene": "studio-v1",
+      "title": "Import · v1",
+      "viewport": "laptop",
+      "description": "Frozen visual baseline before UI consolidation; non-interactive dark capture."
+    },
+    {
+      "id": "studio-v1/mobile",
+      "file": "design/scenes/studio-v1/mobile.tsx",
+      "kind": "tsx",
+      "scene": "studio-v1",
+      "title": "Studio mobile · v1",
+      "viewport": "mobile",
+      "description": "Frozen visual baseline before UI consolidation; non-interactive dark capture."
+    },
+    {
+      "id": "studio/editor",
+      "file": "design/scenes/studio/editor.tsx",
+      "kind": "tsx",
+      "scene": "studio",
+      "title": "Studio",
+      "viewport": "laptop",
+      "description": "Studio — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "studio/export",
+      "file": "design/scenes/studio/export.tsx",
+      "kind": "tsx",
+      "scene": "studio",
+      "title": "Export video",
+      "viewport": "laptop",
+      "description": "Export video — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "studio/import",
+      "file": "design/scenes/studio/import.tsx",
+      "kind": "tsx",
+      "scene": "studio",
+      "title": "Import motion",
+      "viewport": "laptop",
+      "description": "Import motion — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "studio/mobile",
+      "file": "design/scenes/studio/mobile.tsx",
+      "kind": "tsx",
+      "scene": "studio",
+      "title": "Studio mobile",
+      "viewport": "mobile",
+      "description": "Studio mobile — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "system/controls",
+      "file": "design/scenes/system/controls.tsx",
+      "kind": "tsx",
+      "scene": "system",
+      "title": "Shared controls",
+      "viewport": "laptop",
+      "description": "Shared production controls, hierarchy, focus, errors, disabled and progress states."
+    },
+    {
+      "id": "workspace/empty",
+      "file": "design/scenes/workspace/empty.tsx",
+      "kind": "tsx",
+      "scene": "workspace",
+      "title": "Projects · Empty",
+      "viewport": "laptop",
+      "description": "Projects · Empty — écran existant avec données fictives, sans accès au compte."
+    },
+    {
+      "id": "workspace/projects",
+      "file": "design/scenes/workspace/projects.tsx",
+      "kind": "tsx",
+      "scene": "workspace",
+      "title": "Projects · Connected",
+      "viewport": "laptop",
+      "description": "Projects · Connected — écran existant avec données fictives, sans accès au compte."
+    }
+  ]
+}

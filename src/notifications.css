@@ -1,0 +1,46 @@
+/* One non-blocking notification stack, centered in the browser's top layer. */
+.ui-notifications {
+  position: fixed;
+  inset: auto var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom));
+  width: min(var(--notification-width), calc(100% - 2 * var(--space-5)));
+  max-height: calc(100dvh - 2 * var(--space-5));
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  overflow: auto;
+  pointer-events: none;
+  z-index: var(--z-notification);
+  gap: var(--space-compact);
+}
+.ui-notifications:not([popover]),
+.ui-notifications:popover-open {
+  display: grid;
+}
+.ui-notifications::backdrop {
+  background: transparent;
+  pointer-events: none;
+}
+.ui-toast {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-compact);
+  padding: var(--space-compact) var(--space-5);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-control);
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
+  box-shadow: var(--shadow-popup);
+  font: var(--text-label)/var(--leading-normal) var(--font-sans);
+  pointer-events: auto;
+}
+.ui-toast > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ui-toast .ui-icon-button {
+  color: inherit;
+}
