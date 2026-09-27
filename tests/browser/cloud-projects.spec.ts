@@ -16,7 +16,12 @@ test('Cloud media survive reload and offline Hermes changes appear in Studio', a
     .locator('.library-sidebar input[type=file]')
     .setInputFiles({ name: 'local.png', mimeType: 'image/png', buffer: png });
   await page.getByRole('button', { name: 'Add local.png', exact: true }).click();
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        (await (await request.get('/api/projects')).json()).projects[0]?.sources?.[0]?.assetId,
+    )
+    .toBeTruthy();
   const saved = (await (await request.get('/api/projects')).json()).projects[0];
   expect(saved.sources[0].assetId).toBeTruthy();
   expect(saved.sources[0].file).toBeUndefined();
@@ -37,9 +42,14 @@ test('Cloud media survive reload and offline Hermes changes appear in Studio', a
     .getByRole('button', { name: 'Composition 1', exact: true })
     .click();
   await expect(page.locator('[data-block-id]')).toHaveCount(1);
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        (await (await request.get('/api/projects/' + saved.id)).json()).compositions?.length,
+    )
+    .toBe(2);
   await page.reload();
-  await page.locator('.project-card').filter({ hasText: saved.name }).dblclick();
+  await page.locator('.project-card').filter({ hasText: saved.name }).click();
   await expect(
     page
       .getByRole('navigation', { name: 'Project compositions' })
@@ -47,7 +57,7 @@ test('Cloud media survive reload and offline Hermes changes appear in Studio', a
   ).toBeVisible();
   const image = page.locator('.media-preview img');
   await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1);
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+
   const bot = await (
     await request.post('/api/admin/bots', {
       headers: { Origin: baseURL! },

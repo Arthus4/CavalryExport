@@ -48,7 +48,8 @@ type Row = Output & {
   jobs?: Job[];
 };
 const rowOutputs = (row: Row): Output[] => [row, ...(row.outputs || [])];
-const rowFileCount = (row: Row) => rowOutputs(row).reduce((count, output) => count + output.formats.length, 0);
+const rowFileCount = (row: Row) =>
+  rowOutputs(row).reduce((count, output) => count + output.formats.length, 0);
 type SourceChoice = {
   id: string;
   name: string;
@@ -330,26 +331,44 @@ export default function BatchPage({
   }
   function updateOutput(row: Row, outputId: string, changes: Partial<Output>) {
     if (locked) return;
-    updateRow(row.id, outputId === row.id ? changes : {
-      outputs: row.outputs?.map((output) => output.id === outputId ? { ...output, ...changes } : output),
-    });
+    updateRow(
+      row.id,
+      outputId === row.id
+        ? changes
+        : {
+            outputs: row.outputs?.map((output) =>
+              output.id === outputId ? { ...output, ...changes } : output,
+            ),
+          },
+    );
   }
   function addOutput(row: Row) {
     if (locked || fileCount >= 50) return;
     const previous = rowOutputs(row).at(-1)!;
-    updateRow(row.id, { outputs: [...(row.outputs || []), {
-      id: crypto.randomUUID(),
-      name: row.name.slice(0, 65) + ' — output ' + (rowOutputs(row).length + 1),
-      values: { ...previous.values },
-      formats: [previous.formats[0]],
-      fileFormat: previous.fileFormat,
-    }] });
+    updateRow(row.id, {
+      outputs: [
+        ...(row.outputs || []),
+        {
+          id: crypto.randomUUID(),
+          name: row.name.slice(0, 65) + ' — output ' + (rowOutputs(row).length + 1),
+          values: { ...previous.values },
+          formats: [previous.formats[0]],
+          fileFormat: previous.fileFormat,
+        },
+      ],
+    });
   }
   function removeOutput(row: Row, outputId: string) {
     if (locked || !row.outputs?.length) return;
     if (outputId === row.id) {
       const [next, ...outputs] = row.outputs;
-      updateRow(row.id, { name: next.name, values: next.values, formats: next.formats, fileFormat: next.fileFormat, outputs });
+      updateRow(row.id, {
+        name: next.name,
+        values: next.values,
+        formats: next.formats,
+        fileFormat: next.fileFormat,
+        outputs,
+      });
     } else updateRow(row.id, { outputs: row.outputs.filter((output) => output.id !== outputId) });
   }
   function moveRow(id: string, target: string, after: boolean) {
@@ -390,7 +409,12 @@ export default function BatchPage({
           name: copy.name.slice(0, 73) + ' — copy',
           values: { ...copy.values },
           formats: [...copy.formats],
-          outputs: copy.outputs?.map((output) => ({ ...output, id: crypto.randomUUID(), values: { ...output.values }, formats: [...output.formats] })),
+          outputs: copy.outputs?.map((output) => ({
+            ...output,
+            id: crypto.randomUUID(),
+            values: { ...output.values },
+            formats: [...output.formats],
+          })),
           jobs: undefined,
         }
       : makeRow(source, previous);
@@ -444,29 +468,33 @@ export default function BatchPage({
             : undefined;
         submission = {
           draftKey,
-          rowIds: rows.flatMap((row) => rowOutputs(row).flatMap((output) => output.formats.map(() => row.id))),
+          rowIds: rows.flatMap((row) =>
+            rowOutputs(row).flatMap((output) => output.formats.map(() => row.id)),
+          ),
           request: {
             requestKey: crypto.randomUUID(),
             renders: rows.flatMap((row) => {
               const source = sources.find((item) => item.id === row.sourceId)!;
-              return rowOutputs(row).flatMap((output) => output.formats.map((format) => ({
-                ...(source.compositionId && project
-                  ? {
-                      projectId: project.id,
-                      compositionId: source.compositionId,
-                      blockId: source.blockId,
-                      revision,
-                    }
-                  : { templateId: source.templateId }),
-                name:
-                  output.formats.length > 1
-                    ? output.name.trim().slice(0, 70) +
-                      ' — ' +
-                      ratios.find((ratio) => ratio.id === format)!.size.replace(':', 'x')
-                    : output.name.trim(),
-                format: format + (output.fileFormat === 'mov' ? '-alpha' : ''),
-                values: output.values,
-              })));
+              return rowOutputs(row).flatMap((output) =>
+                output.formats.map((format) => ({
+                  ...(source.compositionId && project
+                    ? {
+                        projectId: project.id,
+                        compositionId: source.compositionId,
+                        blockId: source.blockId,
+                        revision,
+                      }
+                    : { templateId: source.templateId }),
+                  name:
+                    output.formats.length > 1
+                      ? output.name.trim().slice(0, 70) +
+                        ' — ' +
+                        ratios.find((ratio) => ratio.id === format)!.size.replace(':', 'x')
+                      : output.name.trim(),
+                  format: format + (output.fileFormat === 'mov' ? '-alpha' : ''),
+                  values: output.values,
+                })),
+              );
             }),
           },
         };
@@ -574,32 +602,83 @@ export default function BatchPage({
         <fieldset key={output.id} className="batch-output" disabled={locked}>
           <legend>Output {index + 1}</legend>
           <div className="batch-output-controls">
-            <label>File name
-              <input value={output.name} maxLength={80} onChange={(event) => updateOutput(current, output.id, { name: event.target.value })} />
+            <label>
+              File name
+              <input
+                value={output.name}
+                maxLength={80}
+                onChange={(event) => updateOutput(current, output.id, { name: event.target.value })}
+              />
             </label>
-            <label>Format
-              <select value={output.fileFormat} onChange={(event) => updateOutput(current, output.id, { fileFormat: event.target.value as 'mp4' | 'mov' })}>
-                <option value="mp4">mp4</option><option value="mov">mov</option>
+            <label>
+              Format
+              <select
+                value={output.fileFormat}
+                onChange={(event) =>
+                  updateOutput(current, output.id, {
+                    fileFormat: event.target.value as 'mp4' | 'mov',
+                  })
+                }
+              >
+                <option value="mp4">mp4</option>
+                <option value="mov">mov</option>
               </select>
             </label>
-            <label>Ratio
-              <select value={output.formats.join(',')} onChange={(event) => updateOutput(current, output.id, { formats: [event.target.value as Resolution] })}>
-                {output.formats.length > 1 && <option value={output.formats.join(',')}>{output.formats.map((format) => ratios.find((ratio) => ratio.id === format)?.size).join(' + ')}</option>}
-                {ratios.map((ratio) => <option key={ratio.id} value={ratio.id}>{ratio.size}</option>)}
+            <label>
+              Ratio
+              <select
+                value={output.formats.join(',')}
+                onChange={(event) =>
+                  updateOutput(current, output.id, { formats: [event.target.value as Resolution] })
+                }
+              >
+                {output.formats.length > 1 && (
+                  <option value={output.formats.join(',')}>
+                    {output.formats
+                      .map((format) => ratios.find((ratio) => ratio.id === format)?.size)
+                      .join(' + ')}
+                  </option>
+                )}
+                {ratios.map((ratio) => (
+                  <option key={ratio.id} value={ratio.id}>
+                    {ratio.size}
+                  </option>
+                ))}
               </select>
             </label>
-            <IconButton label={'Remove output ' + (index + 1)} disabled={locked || rowOutputs(current).length === 1} onClick={() => removeOutput(current, output.id)}><I.Close /></IconButton>
+            <IconButton
+              label={'Remove output ' + (index + 1)}
+              disabled={locked || rowOutputs(current).length === 1}
+              onClick={() => removeOutput(current, output.id)}
+            >
+              <I.Close />
+            </IconButton>
           </div>
           <div className="batch-exposed-fields">
             {(currentSource?.fields || []).map((field) => (
-              <label key={field.id}>{field.label}
-                <input value={output.values[field.id] ?? field.value} maxLength={5000} onChange={(event) => updateOutput(current, output.id, { values: { ...output.values, [field.id]: event.target.value } })} />
+              <label key={field.id}>
+                {field.label}
+                <input
+                  value={output.values[field.id] ?? field.value}
+                  maxLength={5000}
+                  onChange={(event) =>
+                    updateOutput(current, output.id, {
+                      values: { ...output.values, [field.id]: event.target.value },
+                    })
+                  }
+                />
               </label>
             ))}
           </div>
         </fieldset>
       ))}
-      <button className="batch-add-output" disabled={locked || fileCount >= 50} onClick={() => addOutput(current)}><I.Plus /> Add output</button>
+      <button
+        className="batch-add-output"
+        disabled={locked || fileCount >= 50}
+        onClick={() => addOutput(current)}
+      >
+        <I.Plus /> Add output
+      </button>
       {currentSource && !currentSource.fields.length && (
         <p className="batch-note">This source has no editable text fields.</p>
       )}
@@ -889,7 +968,7 @@ export default function BatchPage({
                               if (
                                 locked ||
                                 (event.target as HTMLElement).closest(
-                                  'button, label',
+                                  'button, label, input, select',
                                 )
                               )
                                 return;
@@ -900,18 +979,14 @@ export default function BatchPage({
                                     : [...ids, row.id]
                                   : [row.id],
                               );
-                              if (
-                                !event.ctrlKey &&
-                                !event.metaKey &&
-                                !(event.target as HTMLElement).closest('input:not([readonly]), select')
-                              ) {
+                              if (!event.ctrlKey && !event.metaKey) {
                                 setSettings((previous) => (previous === row.id ? null : row.id));
                               }
                             }}
                             onDoubleClick={(event) => {
                               if (
                                 (event.target as HTMLElement).closest(
-                                  'button, label',
+                                  'button, label, input, select',
                                 )
                               )
                                 return;
@@ -1040,7 +1115,12 @@ export default function BatchPage({
                                       sourceId: event.target.value,
                                       outputs: row.outputs?.map((output) => ({
                                         ...output,
-                                        values: Object.fromEntries((next?.fields || []).map((field) => [field.id, field.value])),
+                                        values: Object.fromEntries(
+                                          (next?.fields || []).map((field) => [
+                                            field.id,
+                                            field.value,
+                                          ]),
+                                        ),
                                       })),
                                       name: next?.name || row.name,
                                       values: Object.fromEntries(

@@ -10,9 +10,8 @@ export async function streamMedia(req, res, path, { type, name } = {}) {
       head = Buffer.alloc(32);
     await file.read(head, 0, 32, 0);
     const detected = type ? mediaSignature(head, type) : 'application/octet-stream';
-    const mime = detected === 'video/mp4' && /\.mov$/i.test(name || '')
-      ? 'video/quicktime'
-      : detected;
+    const mime =
+      detected === 'video/mp4' && /\.mov$/i.test(name || '') ? 'video/quicktime' : detected;
     let start = 0,
       end = size - 1;
     const range = req.headers.range;

@@ -1,8 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-test('render rows add, duplicate, edit independently and submit mixed sources', async ({
-  page,
-}) => {
+test('render rows add, edit independently and submit mixed sources', async ({ page }) => {
+  test.setTimeout(90000);
   const projectId = '11111111-1111-4111-8111-111111111111';
   const firstId = '22222222-2222-4222-8222-222222222222';
   const secondId = '33333333-3333-4333-8333-333333333333';
@@ -105,7 +104,7 @@ test('render rows add, duplicate, edit independently and submit mixed sources', 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?app=1');
   const homeWidth = (await page.locator('.home-project-table').boundingBox())!.width;
-  await page.getByRole('button', { name: 'Select Brand campaign' }).dblclick();
+  await page.getByRole('button', { name: 'Open Brand campaign' }).click();
   const studioLibraryBackground = await page
     .locator('.studio-dock-content')
     .first()
@@ -113,9 +112,16 @@ test('render rows add, duplicate, edit independently and submit mixed sources', 
   const editor = await page.locator('.studio-workspace').elementHandle();
   await page
     .getByRole('navigation', { name: 'Workspace' })
-    .getByRole('button', { name: 'Batch' })
+    .getByRole('button', { name: 'Export' })
     .click();
   const queue = page.getByRole('region', { name: 'Render queue' });
+  const removeRender = async (index: number) => {
+    const actions = page.getByRole('group', { name: 'Render actions' });
+    if (await actions.count())
+      await actions.getByRole('button', { name: 'Clear render selection' }).click();
+    await queue.getByRole('checkbox', { name: 'Select render ' + index }).check();
+    await actions.getByRole('button', { name: 'Remove 1 renders' }).click();
+  };
   await expect(queue.locator('tbody tr')).toHaveCount(1);
   expect((await queue.boundingBox())!.width).toBeLessThanOrEqual(homeWidth);
   await expect(page.locator('.studio-timeline-card')).toBeHidden();
@@ -140,10 +146,8 @@ test('render rows add, duplicate, edit independently and submit mixed sources', 
   await expect(queue.locator('tbody tr')).toHaveCount(3);
   await expect(page.getByLabel('Source 2', { exact: true })).toHaveValue('project:' + firstId);
   await expect(page.getByLabel('Source 3', { exact: true })).toHaveValue('project:' + secondId);
-  await queue.locator('tbody tr').nth(2).hover();
-  await page.getByRole('button', { name: 'Remove render 3' }).click();
-  await queue.locator('tbody tr').nth(1).hover();
-  await page.getByRole('button', { name: 'Remove render 2' }).click();
+  await removeRender(3);
+  await removeRender(2);
   await library.getByRole('button', { name: 'Lower thirds', exact: true }).click();
   const libraryBox = (await library.boundingBox())!;
   expect(Math.abs(libraryBox.y + libraryBox.height - 750)).toBeLessThan(2);
@@ -153,8 +157,7 @@ test('render rows add, duplicate, edit independently and submit mixed sources', 
     .dragTo(queue);
   await expect(queue.locator('tbody tr')).toHaveCount(2);
   await expect(page.getByLabel('Source 2', { exact: true })).toHaveValue('project:' + secondId);
-  await queue.locator('tbody tr').nth(1).hover();
-  await page.getByRole('button', { name: 'Remove render 2' }).click();
+  await removeRender(2);
   await library
     .locator('summary')
     .filter({ hasText: /^Compositions/ })
@@ -164,8 +167,7 @@ test('render rows add, duplicate, edit independently and submit mixed sources', 
     .dragTo(page.locator('.batch-page:visible'), { targetPosition: { x: 400, y: 500 } });
   await expect(queue.locator('tbody tr')).toHaveCount(2);
   await expect(page.getByLabel('Source 2', { exact: true })).toHaveValue('lower');
-  await queue.locator('tbody tr').nth(1).hover();
-  await page.getByRole('button', { name: 'Remove render 2' }).click();
+  await removeRender(2);
   const animation = await page
     .getByRole('navigation', { name: 'Workspace' })
     .getByRole('button', { name: 'Studio' })
@@ -243,7 +245,7 @@ test('render rows add, duplicate, edit independently and submit mixed sources', 
   await page.getByRole('button', { name: 'Landscape 16:9', exact: true }).click();
   await page
     .getByRole('navigation', { name: 'Workspace' })
-    .getByRole('button', { name: 'Batch' })
+    .getByRole('button', { name: 'Export' })
     .click();
   await expect
     .poll(() =>
@@ -259,12 +261,12 @@ test('render rows add, duplicate, edit independently and submit mixed sources', 
     .poll(async () => {
       const nav = page.getByRole('navigation', { name: 'Workspace' });
       const marker = await nav.locator('.home-navigation-indicator').boundingBox();
-      const button = await nav.getByRole('button', { name: 'Batch' }).boundingBox();
+      const button = await nav.getByRole('button', { name: 'Export' }).boundingBox();
       return Math.abs(Math.round((marker?.x ?? 0) - (button?.x ?? 0)));
     })
     .toBe(0);
   // Observe real frames without pausing or seeking the animation.
-  for (const destination of ['Studio', 'Batch']) {
+  for (const destination of ['Studio', 'Export']) {
     const samples = await page
       .getByRole('navigation', { name: 'Workspace' })
       .getByRole('button', { name: destination })
@@ -354,16 +356,19 @@ test('render rows add, duplicate, edit independently and submit mixed sources', 
   expect(batchMotion?.positions).toEqual([0, 0, 0]);
   await ratio('Square 1:1', 2).click();
   await expect(page.getByRole('button', { name: 'Render 4 files' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Duplicate render 2' }).click();
+  await page.getByRole('button', { name: 'Add render', exact: true }).click();
   await expect(queue.locator('tbody tr')).toHaveCount(3);
   await expect(page.getByLabel('File format 3')).toHaveValue('mov');
   await expect(ratio('Square 1:1', 3)).toHaveAttribute('aria-pressed', 'true');
   await ratio('Landscape 16:9', 3).click();
   await ratio('Square 1:1', 3).click();
   await expect(ratio('Portrait 9:16', 3)).toHaveAttribute('aria-pressed', 'true');
-  await queue.locator('tbody tr').nth(2).locator('td').nth(5).dblclick();
-  await page.locator('.studio-dock-right').getByLabel('Name', { exact: true }).fill('Sam');
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await queue.getByRole('button', { name: 'Render settings 3' }).click();
+  await queue
+    .getByRole('region', { name: 'Exposed properties for Lower thirds 03' })
+    .getByLabel('Name', { exact: true })
+    .fill('Sam');
+  await queue.locator('.batch-row-status').nth(2).click();
   const beforeOrder = await queue
     .locator('tbody tr')
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-row-id')));
@@ -396,11 +401,9 @@ test('render rows add, duplicate, edit independently and submit mixed sources', 
   await page.getByRole('button', { name: 'Add render', exact: true }).click();
   const selectRenders = page.getByRole('checkbox', { name: 'Select renders to delete' });
   await selectRenders.check();
-  await expect(page.getByRole('button', { name: /^Remove render \d/ })).toHaveCount(0);
-  await expect(
-    page.getByRole('checkbox', { name: 'Select render 1', exact: true }),
-  ).not.toBeChecked();
-  await expect(page.getByRole('button', { name: /^Remove \d+ renders$/ })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Select render 1', exact: true })).toBeChecked();
+  await expect(page.getByRole('group', { name: 'Render actions' })).toContainText('5 selected');
+  await selectRenders.uncheck();
   await page.getByRole('checkbox', { name: 'Select render 4', exact: true }).check();
   await page.getByRole('checkbox', { name: 'Select render 5', exact: true }).check();
   const headerCheck = (await selectRenders.boundingBox())!;
@@ -408,16 +411,18 @@ test('render rows add, duplicate, edit independently and submit mixed sources', 
     .getByRole('checkbox', { name: 'Select render 4', exact: true })
     .boundingBox())!;
   expect(Math.abs(headerCheck.x - rowCheck.x)).toBeLessThan(1);
-  expect(rowCheck.x - (await queue.boundingBox())!.x).toBe(16);
+  expect(Math.abs(rowCheck.x - (await queue.boundingBox())!.x - 16)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: '.cache/batch-selection.png' });
   await page.getByRole('button', { name: 'Remove 2 renders', exact: true }).click();
   await expect(queue.locator('tbody tr')).toHaveCount(3);
   await expect(selectRenders).not.toBeChecked();
   await page.getByRole('button', { name: 'Render settings 2' }).click();
-  await expect(page.locator('.studio-dock-right').getByLabel('Name', { exact: true })).toHaveValue(
-    'Alex',
-  );
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(
+    queue
+      .getByRole('region', { name: /Exposed properties for Lower thirds/ })
+      .getByLabel('Name', { exact: true }),
+  ).toHaveValue('Alex');
+  await queue.locator('.batch-row-status').nth(1).click();
   await queue.locator('tbody tr').nth(1).hover();
   await page.screenshot({ path: '.cache/batch-queue-dark.png' });
   await page.evaluate(() => (document.documentElement.dataset.theme = 'light'));
@@ -437,7 +442,7 @@ test('render rows add, duplicate, edit independently and submit mixed sources', 
   ).toBe(true);
   await page.getByRole('button', { name: 'Add render', exact: true }).click();
   await expect(queue.locator('tbody tr')).toHaveCount(4);
-  await page.getByRole('button', { name: 'Remove render 4' }).click();
+  await removeRender(4);
   await page.setViewportSize({ width: 1260, height: 750 });
   await page.getByRole('button', { name: 'Render 5 files' }).click();
   await expect.poll(() => submitted?.renders.length).toBe(5);

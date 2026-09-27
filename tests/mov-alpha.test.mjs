@@ -17,21 +17,49 @@ test('MOV ProRes 4444 preserves a transparent background', async () => {
     const outputDir = join(dir, 'exports');
     await mkdir(outputDir);
     await run(ffmpeg, [
-      '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i',
-      'color=c=red@0:s=2x2:d=0.04,format=rgba', '-frames:v', '1', image,
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=red@0:s=2x2:d=0.04,format=rgba',
+      '-frames:v',
+      '1',
+      image,
     ]);
     const file = await renderMontage(
       { outputDir, run: (action) => action() },
-      { dir, paths: [image], clips: [{ kind: 'image', fileIndex: 0, startTime: 0, duration: 0.04, lane: 0 }] },
+      {
+        dir,
+        paths: [image],
+        clips: [{ kind: 'image', fileIndex: 0, startTime: 0, duration: 0.04, lane: 0 }],
+      },
       'square-alpha',
       'alpha-test',
       () => {},
     );
     assert.ok(file.endsWith('.mov'));
-    const { stdout } = await run(ffmpeg, [
-      '-hide_banner', '-loglevel', 'error', '-i', file, '-vf', 'crop=1:1:0:0',
-      '-frames:v', '1', '-pix_fmt', 'rgba', '-f', 'rawvideo', 'pipe:1',
-    ], { encoding: 'buffer' });
+    const { stdout } = await run(
+      ffmpeg,
+      [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-i',
+        file,
+        '-vf',
+        'crop=1:1:0:0',
+        '-frames:v',
+        '1',
+        '-pix_fmt',
+        'rgba',
+        '-f',
+        'rawvideo',
+        'pipe:1',
+      ],
+      { encoding: 'buffer' },
+    );
     assert.equal(stdout.length, 4);
     assert.equal(stdout[3], 0);
   } finally {

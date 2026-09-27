@@ -871,7 +871,9 @@ export default function Montages({
             onBatch={openBatch}
             onDelete={(id) => removeProjects([id])}
             onDeleteMany={removeProjects}
-            onTrashProjects={(ids) => confirmTrash(projects.filter((item) => ids.includes(item.id)))}
+            onTrashProjects={(ids) =>
+              confirmTrash(projects.filter((item) => ids.includes(item.id)))
+            }
             onRestored={load}
             workspaceBar={bar}
             view={homeView}

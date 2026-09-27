@@ -29,10 +29,13 @@ export function fadeLevel(clip, time) {
 }
 export function crossfadeDuration(before, after) {
   if (
-    !before?.fadeOut || !after?.fadeIn ||
-    before.blackFadeOut || after.blackFadeIn ||
+    !before?.fadeOut ||
+    !after?.fadeIn ||
+    before.blackFadeOut ||
+    after.blackFadeIn ||
     Math.abs(before.startTime + before.duration - after.startTime) > 0.04
-  ) return 0;
+  )
+    return 0;
   return Math.min(before.fadeOut, after.fadeIn, before.duration, after.duration);
 }
 export function videoEffects(clip) {
@@ -58,9 +61,12 @@ export function videoEffects(clip) {
     filters.push(
       `fade=t=out:st=${Math.max(0, clip.duration - clip.fadeOut)}:d=${Math.min(clip.fadeOut, clip.duration)}:alpha=1`,
     );
-  if (clip.blackFadeIn) filters.push(`fade=t=in:st=0:d=${Math.min(clip.blackFadeIn, clip.duration)}`);
+  if (clip.blackFadeIn)
+    filters.push(`fade=t=in:st=0:d=${Math.min(clip.blackFadeIn, clip.duration)}`);
   if (clip.blackFadeOut)
-    filters.push(`fade=t=out:st=${Math.max(0, clip.duration - clip.blackFadeOut)}:d=${Math.min(clip.blackFadeOut, clip.duration)}`);
+    filters.push(
+      `fade=t=out:st=${Math.max(0, clip.duration - clip.blackFadeOut)}:d=${Math.min(clip.blackFadeOut, clip.duration)}`,
+    );
   return filters.length ? filters.join(',') + ',' : '';
 }
 export function audioEffects(clip) {

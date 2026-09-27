@@ -107,7 +107,7 @@ test('project asset groups organize compositions and imported media', async ({ p
   await expect(page.getByRole('button', { name: 'Add group.png', exact: true })).toBeVisible();
 });
 
-test('Batch keeps the Studio panels and hides the player and timeline', async ({ page }) => {
+test('Export keeps the Studio panels and hides the player and timeline', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openProject(page);
   await page.locator('.library-sidebar input[type=file]').setInputFiles({
@@ -126,7 +126,7 @@ test('Batch keeps the Studio panels and hides the player and timeline', async ({
   const width = (await page.locator('.studio-dock-left').boundingBox())!.width;
   await page.getByRole('searchbox', { name: 'Search the library' }).fill('shared');
   const nav = page.getByRole('navigation', { name: 'Workspace' });
-  await nav.getByRole('button', { name: 'Batch', exact: true }).click();
+  await nav.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Render queue' })).toBeVisible();
   await expect(page.locator('.studio-timeline-card')).toBeHidden();
   await expect(page.locator('.studio-center-panel > .viewport-drop-host')).toBeHidden();
@@ -142,5 +142,7 @@ test('Batch keeps the Studio panels and hides the player and timeline', async ({
   await nav.getByRole('button', { name: 'Studio', exact: true }).click();
   await expect(page.locator('.studio-timeline-card')).toBeVisible();
   await expect(page.locator('.studio-center-panel > .viewport-drop-host')).toBeVisible();
-  await expect(page.locator('.studio-dock-right h3')).toHaveText('shared.png');
+  await expect(page.getByRole('heading', { name: 'shared.png', exact: true })).toHaveText(
+    'shared.png',
+  );
 });

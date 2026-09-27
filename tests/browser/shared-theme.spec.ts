@@ -67,7 +67,7 @@ test('companion React startup keeps the same top-left logo position', async ({ b
   await context.close();
 });
 
-test('website and companion share theme tokens and the companion remembers its theme', async ({
+test('web app and companion share theme tokens and the companion remembers its theme', async ({
   page,
   context,
 }) => {

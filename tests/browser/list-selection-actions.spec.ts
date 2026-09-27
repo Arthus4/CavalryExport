@@ -47,7 +47,7 @@ test('Cloud and Batch keep delete actions in the selection bar', async ({ page }
     }),
   );
   await page.goto('/?app=1');
-  const cloud = page.getByRole('region', { name: 'Recent cloud files' });
+  const cloud = page.getByRole('region', { name: 'Recent files' });
   const viewAll = await cloud.getByRole('button', { name: 'View all' }).boundingBox();
   const before = await cloud.locator('table').boundingBox();
   await expect(cloud.locator('tbody button')).toHaveCount(0);
@@ -65,13 +65,13 @@ test('Cloud and Batch keep delete actions in the selection bar', async ({ page }
   expect(bar!.width).toBeLessThan(240);
   expect(await cloud.locator('table').boundingBox()).toEqual(before);
   await expect(page.getByRole('button', { name: 'Shortcuts', exact: true })).toHaveCount(0);
-  await cloud.getByRole('button', { name: 'Clear file selection' }).click();
+  await cloud.getByRole('button', { name: 'Clear selection' }).click();
   await expect(
     cloud.getByRole('checkbox', { name: 'Select Render.mp4', exact: true }),
   ).not.toBeChecked();
   await page
     .getByRole('navigation', { name: 'Workspace' })
-    .getByRole('button', { name: 'Render', exact: true })
+    .getByRole('button', { name: 'Export', exact: true })
     .click();
   await expect(page.getByRole('button', { name: 'Remove render 1', exact: true })).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Render actions' })).toHaveCount(0);

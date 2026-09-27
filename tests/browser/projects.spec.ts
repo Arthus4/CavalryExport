@@ -19,18 +19,18 @@ test('project tabs keep the resized Studio layout', async ({ page }) => {
   await expect(timelineHeight).toHaveAttribute('aria-valuenow', '312');
 });
 
-test('creating a project from Batch keeps Batch open', async ({ page }) => {
+test('creating a project from Export keeps Export open', async ({ page }) => {
   await page.route('**/api/deployment', (route) =>
     route.fulfill({ json: { mode: 'cloud', cloud: true } }),
   );
   await openProject(page);
   await page
     .getByRole('navigation', { name: 'Workspace' })
-    .getByRole('button', { name: 'Batch' })
+    .getByRole('button', { name: 'Export' })
     .click();
   const tabCount = await page.locator('.montage-tab-item').count();
   await page.getByLabel('New project', { exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Batch variants' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Export' })).toBeVisible();
   await expect(page.locator('.montage-tab-item')).toHaveCount(tabCount + 1);
   await expect(page.locator('.montage-tab[aria-pressed="true"]')).toContainText('Untitled');
 });
@@ -77,11 +77,11 @@ test('project tabs and per-project compositions keep independent timelines and s
   ).toHaveCount(0);
   await page
     .getByRole('navigation', { name: 'Workspace' })
-    .getByRole('button', { name: 'Batch' })
+    .getByRole('button', { name: 'Export' })
     .click();
-  await expect(page.getByRole('heading', { name: 'Batch variants' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Export' })).toBeVisible();
   await page.locator('.montage-tab').filter({ hasText: 'Projet A' }).click();
-  await expect(page.getByRole('heading', { name: 'Batch variants' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Export' })).toBeVisible();
   await expect(page.locator('.batch-page')).toContainText('Projet A');
   await page.locator('.montage-tab').filter({ hasText: 'Projet B' }).click();
   await expect(page.locator('.batch-page')).toContainText('Projet B');
@@ -93,7 +93,7 @@ test('project tabs and per-project compositions keep independent timelines and s
   await page.locator('.montage-tab').filter({ hasText: 'Projet A' }).click();
   await expect(page.locator('[data-block-id]')).toHaveCount(1);
   await page.reload();
-  await page.locator('.project-card').filter({ hasText: 'Projet A' }).first().dblclick();
+  await page.locator('.project-card').filter({ hasText: 'Projet A' }).first().click();
   await expect(page.locator('[data-block-id]')).toHaveCount(1);
   await expect(
     compositions.getByRole('button', { name: 'Composition 2', exact: true }),
@@ -101,19 +101,23 @@ test('project tabs and per-project compositions keep independent timelines and s
   const img = page.locator('.media-preview img');
   await expect(img).toBeVisible();
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1);
-  await expect(page.getByRole('region', { name: 'Project assets' })).toBeVisible();
+  await expect(
+    page.locator('.library-compositions > summary').filter({ hasText: 'Source' }),
+  ).toBeVisible();
   page.once('dialog', (dialog) => dialog.dismiss());
   await compositions.getByRole('button', { name: 'Composition 2', exact: true }).click();
-  await compositions
-    .getByRole('button', { name: 'Delete active composition', exact: true })
+  await page
+    .getByRole('complementary', { name: 'Library' })
+    .getByRole('button', { name: 'Delete selected assets · Drop to delete' })
     .click();
   await expect(
     compositions.getByRole('button', { name: 'Composition 2', exact: true }),
   ).toBeVisible();
   page.once('dialog', (dialog) => dialog.accept());
   await compositions.getByRole('button', { name: 'Composition 1', exact: true }).click();
-  await compositions
-    .getByRole('button', { name: 'Delete active composition', exact: true })
+  await page
+    .getByRole('complementary', { name: 'Library' })
+    .getByRole('button', { name: 'Delete selected assets · Drop to delete' })
     .click();
   await expect(
     compositions.getByRole('button', { name: 'Composition 1', exact: true }),
@@ -122,14 +126,15 @@ test('project tabs and per-project compositions keep independent timelines and s
   await expect(page.getByRole('button', { name: 'Add image.png', exact: true })).toBeVisible();
   await expect(page.locator('.montage-tab-item')).toHaveCount(1);
   await page.reload();
-  await page.locator('.project-card').filter({ hasText: 'Projet A' }).first().dblclick();
+  await page.locator('.project-card').filter({ hasText: 'Projet A' }).first().click();
   await expect(
     compositions.getByRole('button', { name: 'Composition 1', exact: true }),
   ).toHaveCount(0);
   page.once('dialog', (dialog) => dialog.accept());
   await compositions.getByRole('button', { name: 'Composition 2', exact: true }).click();
-  await compositions
-    .getByRole('button', { name: 'Delete active composition', exact: true })
+  await page
+    .getByRole('complementary', { name: 'Library' })
+    .getByRole('button', { name: 'Delete selected assets · Drop to delete' })
     .click();
   await expect(
     compositions.getByRole('button', { name: 'Composition 1', exact: true }),
@@ -152,7 +157,7 @@ test('a composition can be dropped and moved to any track', async ({ page }) => 
     }),
   );
   await openProject(page);
-  await page.locator('.library-folder summary').click();
+  await page.locator('.library-folder summary').filter({ hasText: 'Dossier' }).click();
   await page.getByRole('button', { name: 'Add track', exact: true }).click();
   await page.getByRole('button', { name: 'Add video track', exact: true }).click();
   const card = page.locator('[data-comp-id="test"]'),

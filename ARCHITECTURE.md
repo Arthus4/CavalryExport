@@ -4,7 +4,7 @@ Cavalry has one server, the cloud server, and one Windows client, CavalryExport 
 
 ## Code map
 
-- `src/main.tsx`: public landing page at / and workspace at /?app=1.
+- `src/main.tsx`: workspace entrypoint at /.
 - `src/api.ts`: JSON requests, API errors and session-expiration notifications.
 - `src/editor/projectStore.ts`: server project persistence, media uploads and revision tracking. Browser project databases are no longer written or deleted.
 - `src/editor/Montages.tsx`: project lifecycle; `src/studio/Editor.tsx`: editing; `src/mobile/MobileEditor.tsx`: mobile controls.

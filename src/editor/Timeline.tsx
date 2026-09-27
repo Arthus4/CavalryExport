@@ -7,6 +7,69 @@ import type { Composition, MotionBlock, MediaBlock, Interaction } from './types'
 import I from './Icons';
 import { useCatalog } from '../templates/Catalog';
 import { laneOf } from './utils';
+function FadeHandles({
+  block,
+  selected,
+  pxPerSec,
+  onSelect,
+  onResize,
+}: {
+  block: MotionBlock | MediaBlock;
+  selected: 'start' | 'end' | null;
+  pxPerSec: number;
+  onSelect: (side: 'start' | 'end') => void;
+  onResize: (side: 'start' | 'end', duration: number) => void;
+}) {
+  return (['start', 'end'] as const).map((side) => {
+    const black = side === 'start' ? block.blackFadeIn : block.blackFadeOut;
+    const fade = side === 'start' ? block.fadeIn : block.fadeOut;
+    const duration = Math.max(black ?? 0, fade ?? 0);
+    if (!duration) return null;
+    const direction = side === 'start' ? 'in' : 'out';
+    const blackLabel = side === 'start' ? 'From black' : 'To black';
+    const label = black ? blackLabel : 'Fade ' + direction;
+    return (
+      <button
+        key={side}
+        type="button"
+        className={'timeline-fade timeline-fade-' + direction}
+        data-selected={selected === side || undefined}
+        style={{ width: Math.min(duration, block.duration) * pxPerSec }}
+        title={label + ': ' + duration.toFixed(2) + 's'}
+        aria-label={'Select and resize fade ' + direction}
+        onMouseDown={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onSelect(side);
+          const startX = event.clientX;
+          const move = (moveEvent: MouseEvent) =>
+            onResize(
+              side,
+              duration + ((moveEvent.clientX - startX) / pxPerSec) * (side === 'start' ? 1 : -1),
+            );
+          const stop = () => {
+            window.removeEventListener('mousemove', move);
+            window.removeEventListener('mouseup', stop);
+          };
+          window.addEventListener('mousemove', move);
+          window.addEventListener('mouseup', stop);
+        }}
+        onClick={(event) => {
+          event.stopPropagation();
+          onSelect(side);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === ' ' || event.key === 'Enter') {
+            event.preventDefault();
+            event.stopPropagation();
+            onSelect(side);
+          }
+        }}
+      />
+    );
+  });
+}
+
 function MotionTLBlock({
   block,
   comp,
@@ -31,24 +94,6 @@ function MotionTLBlock({
   onResizeFade: (side: 'start' | 'end', duration: number) => void;
 }) {
   const w = Math.max(block.duration * pxPerSec - 4, 20);
-  const fade = (side: 'start' | 'end') => side === 'start'
-    ? Math.max(block.fadeIn ?? 0, block.blackFadeIn ?? 0)
-    : Math.max(block.fadeOut ?? 0, block.blackFadeOut ?? 0);
-  const startFadeResize = (event: React.MouseEvent, side: 'start' | 'end') => {
-    event.preventDefault();
-    event.stopPropagation();
-    onSelectFade(side);
-    const duration = fade(side);
-    const startX = event.clientX;
-    const move = (moveEvent: MouseEvent) =>
-      onResizeFade(side, duration + (moveEvent.clientX - startX) / pxPerSec * (side === 'start' ? 1 : -1));
-    const stop = () => {
-      window.removeEventListener('mousemove', move);
-      window.removeEventListener('mouseup', stop);
-    };
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', stop);
-  };
   return (
     <div
       className="timeline-clip"
@@ -83,26 +128,13 @@ function MotionTLBlock({
         transition: 'background 0.07s',
       }}
     >
-      {(['start', 'end'] as const).map((side) => fade(side) > 0 && (
-        <button
-          key={side}
-          type="button"
-          className={'timeline-fade timeline-fade-' + (side === 'start' ? 'in' : 'out')}
-          data-selected={selectedFade === side || undefined}
-          style={{ width: Math.min(fade(side), block.duration) * pxPerSec }}
-          title={(side === 'start' ? 'Fade in' : 'Fade out') + ': ' + fade(side).toFixed(2) + 's'}
-          aria-label={'Select and resize fade ' + (side === 'start' ? 'in' : 'out')}
-          onMouseDown={(e) => startFadeResize(e, side)}
-          onClick={(e) => { e.stopPropagation(); onSelectFade(side); }}
-          onKeyDown={(e) => {
-            if (e.key === ' ' || e.key === 'Enter') {
-              e.preventDefault();
-              e.stopPropagation();
-              onSelectFade(side);
-            }
-          }}
-        />
-      ))}
+      <FadeHandles
+        block={block}
+        selected={selectedFade}
+        pxPerSec={pxPerSec}
+        onSelect={onSelectFade}
+        onResize={onResizeFade}
+      />
       <div
         style={{
           flex: 1,
@@ -193,23 +225,6 @@ function MediaTLBlock({
   onSelectFade: (side: 'start' | 'end') => void;
   onResizeFade: (side: 'start' | 'end', duration: number) => void;
 }) {
-  const startFadeResize = (event: React.MouseEvent, side: 'start' | 'end') => {
-    event.preventDefault();
-    event.stopPropagation();
-    onSelectFade(side);
-    const duration = side === 'start'
-      ? Math.max(block.fadeIn ?? 0, block.blackFadeIn ?? 0)
-      : Math.max(block.fadeOut ?? 0, block.blackFadeOut ?? 0);
-    const startX = event.clientX;
-    const move = (moveEvent: MouseEvent) =>
-      onResizeFade(side, duration + (moveEvent.clientX - startX) / pxPerSec * (side === 'start' ? 1 : -1));
-    const stop = () => {
-      window.removeEventListener('mousemove', move);
-      window.removeEventListener('mouseup', stop);
-    };
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', stop);
-  };
   return (
     <div
       className="timeline-clip"
@@ -239,44 +254,13 @@ function MediaTLBlock({
         overflow: 'hidden',
       }}
     >
-      {!!Math.max(block.fadeIn ?? 0, block.blackFadeIn ?? 0) && (
-        <button
-          type="button"
-          className="timeline-fade timeline-fade-in"
-          data-selected={selectedFade === 'start' || undefined}
-          style={{ width: Math.min(Math.max(block.fadeIn ?? 0, block.blackFadeIn ?? 0), block.duration) * pxPerSec }}
-          title={block.blackFadeIn ? 'From black: ' + block.blackFadeIn + 's' : 'Fade in: ' + block.fadeIn + 's'}
-          aria-label="Select and resize fade in"
-          onMouseDown={(e) => startFadeResize(e, 'start')}
-          onClick={(e) => { e.stopPropagation(); onSelectFade('start'); }}
-          onKeyDown={(e) => {
-            if (e.key === ' ' || e.key === 'Enter') {
-              e.preventDefault();
-              e.stopPropagation();
-              onSelectFade('start');
-            }
-          }}
-        />
-      )}
-      {!!Math.max(block.fadeOut ?? 0, block.blackFadeOut ?? 0) && (
-        <button
-          type="button"
-          className="timeline-fade timeline-fade-out"
-          data-selected={selectedFade === 'end' || undefined}
-          style={{ width: Math.min(Math.max(block.fadeOut ?? 0, block.blackFadeOut ?? 0), block.duration) * pxPerSec }}
-          title={block.blackFadeOut ? 'To black: ' + block.blackFadeOut + 's' : 'Fade out: ' + block.fadeOut + 's'}
-          aria-label="Select and resize fade out"
-          onMouseDown={(e) => startFadeResize(e, 'end')}
-          onClick={(e) => { e.stopPropagation(); onSelectFade('end'); }}
-          onKeyDown={(e) => {
-            if (e.key === ' ' || e.key === 'Enter') {
-              e.preventDefault();
-              e.stopPropagation();
-              onSelectFade('end');
-            }
-          }}
-        />
-      )}
+      <FadeHandles
+        block={block}
+        selected={selectedFade}
+        pxPerSec={pxPerSec}
+        onSelect={onSelectFade}
+        onResize={onResizeFade}
+      />
       {block.track === 'audio' && (
         <AudioWaveform
           source={block.source}
@@ -675,9 +659,8 @@ export default function Timeline({
                   .sort((a, b) => a.startTime - b.startTime);
                 const joins = laneBlocks.slice(1).flatMap((after, i) => {
                   const before = laneBlocks[i];
-                  if (
-                    Math.abs(before.startTime + before.duration - after.startTime) > 0.04
-                  ) return [];
+                  if (Math.abs(before.startTime + before.duration - after.startTime) > 0.04)
+                    return [];
                   return [{ before, after }];
                 });
                 return (
@@ -727,120 +710,162 @@ export default function Timeline({
                       }}
                     >
                       {laneBlocks.map((b) => (
-                          <div
-                            key={b.id}
-                            data-block-id={b.id}
-                            data-drop-target={hoverBlock?.id === b.id || undefined}
-                            data-drop-side={hoverBlock?.id === b.id ? hoverBlock.side : undefined}
-                            tabIndex={0}
-                            onDragOver={(e) => {
-                              const types = Array.from(e.dataTransfer.types);
-                              if (!types.includes('application/x-cavalry-clip-effect') || !types.includes('clip-effect-' + ('track' in b && b.track === 'audio' ? 'audio' : 'video'))) return;
-                              e.preventDefault();
-                              e.stopPropagation();
-                              e.dataTransfer.dropEffect = 'copy';
-                              const box = e.currentTarget.firstElementChild?.getBoundingClientRect();
-                              const side = box && e.clientX < box.left + box.width / 2 ? 'start' : 'end';
-                              setHoverBlock((current) => current?.id === b.id && current.side === side ? current : { id: b.id, side });
-                            }}
-                            onDragLeave={(e) => {
-                              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHoverBlock(null);
-                            }}
-                            onDrop={(e) => {
+                        <div
+                          key={b.id}
+                          data-block-id={b.id}
+                          data-drop-target={hoverBlock?.id === b.id || undefined}
+                          data-drop-side={hoverBlock?.id === b.id ? hoverBlock.side : undefined}
+                          tabIndex={0}
+                          onDragOver={(e) => {
+                            const types = Array.from(e.dataTransfer.types);
+                            if (
+                              !types.includes('application/x-cavalry-clip-effect') ||
+                              !types.includes(
+                                'clip-effect-' +
+                                  ('track' in b && b.track === 'audio' ? 'audio' : 'video'),
+                              )
+                            )
+                              return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            e.dataTransfer.dropEffect = 'copy';
+                            const box = e.currentTarget.firstElementChild?.getBoundingClientRect();
+                            const side =
+                              box && e.clientX < box.left + box.width / 2 ? 'start' : 'end';
+                            setHoverBlock((current) =>
+                              current?.id === b.id && current.side === side
+                                ? current
+                                : { id: b.id, side },
+                            );
+                          }}
+                          onDragLeave={(e) => {
+                            if (!e.currentTarget.contains(e.relatedTarget as Node | null))
                               setHoverBlock(null);
-                              const types = Array.from(e.dataTransfer.types);
-                              if (!types.includes('application/x-cavalry-clip-effect') || !types.includes('clip-effect-' + ('track' in b && b.track === 'audio' ? 'audio' : 'video'))) return;
+                          }}
+                          onDrop={(e) => {
+                            setHoverBlock(null);
+                            const types = Array.from(e.dataTransfer.types);
+                            if (
+                              !types.includes('application/x-cavalry-clip-effect') ||
+                              !types.includes(
+                                'clip-effect-' +
+                                  ('track' in b && b.track === 'audio' ? 'audio' : 'video'),
+                              )
+                            )
+                              return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const box = e.currentTarget.firstElementChild?.getBoundingClientRect();
+                            onDropOnMedia(
+                              e,
+                              b,
+                              box && e.clientX < box.left + box.width / 2 ? 'start' : 'end',
+                            );
+                          }}
+                          aria-label={
+                            'Bloc : ' +
+                            ('compId' in b ? library.find((c) => c.id === b.compId)?.name : b.name)
+                          }
+                          onKeyDown={(e) => {
+                            if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
                               e.preventDefault();
                               e.stopPropagation();
-                              const box = e.currentTarget.firstElementChild?.getBoundingClientRect();
-                              onDropOnMedia(e, b, box && e.clientX < box.left + box.width / 2 ? 'start' : 'end');
-                            }}
-                            aria-label={
-                              'Bloc : ' +
-                              ('compId' in b
-                                ? library.find((c) => c.id === b.compId)?.name
-                                : b.name)
-                            }
-                            onKeyDown={(e) => {
-                              if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                onMoveLane(
-                                  b.id,
-                                  Math.max(
-                                    0,
-                                    Math.min(
-                                      trackNames.length - 1,
-                                      lane +
-                                        (e.key === 'ArrowUp' ? -1 : 1) *
-                                          (group === 'video' ? -1 : 1),
-                                    ),
+                              onMoveLane(
+                                b.id,
+                                Math.max(
+                                  0,
+                                  Math.min(
+                                    trackNames.length - 1,
+                                    lane +
+                                      (e.key === 'ArrowUp' ? -1 : 1) * (group === 'video' ? -1 : 1),
                                   ),
-                                );
+                                ),
+                              );
+                            }
+                          }}
+                        >
+                          {'compId' in b ? (
+                            (() => {
+                              const comp = library.find((c) => c.id === b.compId);
+                              return comp ? (
+                                <MotionTLBlock
+                                  block={b}
+                                  comp={comp}
+                                  selected={selectedId === b.id}
+                                  selectedFade={
+                                    selectedFade?.id === b.id ? selectedFade.side : null
+                                  }
+                                  pxPerSec={pxPerSec}
+                                  onMouseDown={(e, type) => start(e, type, b)}
+                                  onDoubleClick={() => onDoubleClickBlock(b.id, 'motion')}
+                                  onSelectFade={(side) => onSelectFade(b, side)}
+                                  onResizeFade={(side, duration) => onResizeFade(b, side, duration)}
+                                />
+                              ) : null;
+                            })()
+                          ) : (
+                            <MediaTLBlock
+                              block={b}
+                              color={
+                                b.source?.type === 'music' || b.track === 'audio'
+                                  ? '#62caa6'
+                                  : '#e6aa62'
                               }
-                            }}
-                          >
-                            {'compId' in b ? (
-                              (() => {
-                                const comp = library.find((c) => c.id === b.compId);
-                                return comp ? (
-                                  <MotionTLBlock
-                                    block={b}
-                                    comp={comp}
-                                    selected={selectedId === b.id}
-                                    selectedFade={selectedFade?.id === b.id ? selectedFade.side : null}
-                                    pxPerSec={pxPerSec}
-                                    onMouseDown={(e, type) => start(e, type, b)}
-                                    onDoubleClick={() => onDoubleClickBlock(b.id, 'motion')}
-                                    onSelectFade={(side) => onSelectFade(b, side)}
-                                    onResizeFade={(side, duration) => onResizeFade(b, side, duration)}
-                                  />
-                                ) : null;
-                              })()
-                            ) : (
-                              <MediaTLBlock
-                                block={b}
-                                color={
-                                  b.source?.type === 'music' || b.track === 'audio'
-                                    ? '#62caa6'
-                                    : '#e6aa62'
-                                }
-                                icon={b.track === 'audio' ? <I.Music /> : <I.Vid />}
-                                selected={selectedId === b.id}
-                                selectedFade={selectedFade?.id === b.id ? selectedFade.side : null}
-                                pxPerSec={pxPerSec}
-                                onMouseDown={(e, type) => start(e, type, b)}
-                                onDoubleClick={() => onDoubleClickBlock(b.id, b.track)}
-                                onSelectFade={(side) => onSelectFade(b, side)}
-                                onResizeFade={(side, duration) => onResizeFade(b, side, duration)}
-                              />
-                            )}
-                          </div>
-                        ))}
+                              icon={b.track === 'audio' ? <I.Music /> : <I.Vid />}
+                              selected={selectedId === b.id}
+                              selectedFade={selectedFade?.id === b.id ? selectedFade.side : null}
+                              pxPerSec={pxPerSec}
+                              onMouseDown={(e, type) => start(e, type, b)}
+                              onDoubleClick={() => onDoubleClickBlock(b.id, b.track)}
+                              onSelectFade={(side) => onSelectFade(b, side)}
+                              onResizeFade={(side, duration) => onResizeFade(b, side, duration)}
+                            />
+                          )}
+                        </div>
+                      ))}
                       {joins.map(({ before, after }) => {
                         const key = before.id + ':' + after.id;
                         const hasFade = !!(
-                          before.fadeOut || before.blackFadeOut ||
-                          after.fadeIn || after.blackFadeIn
+                          before.fadeOut ||
+                          before.blackFadeOut ||
+                          after.fadeIn ||
+                          after.blackFadeIn
                         );
                         const duration = Math.max(
-                          before.fadeOut ?? 0, before.blackFadeOut ?? 0,
-                          after.fadeIn ?? 0, after.blackFadeIn ?? 0,
+                          before.fadeOut ?? 0,
+                          before.blackFadeOut ?? 0,
+                          after.fadeIn ?? 0,
+                          after.blackFadeIn ?? 0,
                         );
-                        const selected = selectedJoin?.beforeId === before.id && selectedJoin.afterId === after.id;
-                        const label = before.blackFadeOut && after.blackFadeIn
-                          ? 'Fade through black'
-                          : before.blackFadeOut ? 'Fade to black'
-                            : after.blackFadeIn ? 'Fade from black'
-                              : before.fadeOut && after.fadeIn ? group === 'audio' ? 'Audio crossfade' : 'Crossfade' : before.fadeOut
-                            ? 'Fade out' : 'Fade in';
+                        const selected =
+                          selectedJoin?.beforeId === before.id && selectedJoin.afterId === after.id;
+                        const label =
+                          before.blackFadeOut && after.blackFadeIn
+                            ? 'Fade through black'
+                            : before.blackFadeOut
+                              ? 'Fade to black'
+                              : after.blackFadeIn
+                                ? 'Fade from black'
+                                : before.fadeOut && after.fadeIn
+                                  ? group === 'audio'
+                                    ? 'Audio crossfade'
+                                    : 'Crossfade'
+                                  : before.fadeOut
+                                    ? 'Fade out'
+                                    : 'Fade in';
                         const startResize = (event: React.MouseEvent, edge: 'left' | 'right') => {
                           event.preventDefault();
                           event.stopPropagation();
                           onSelectJoin(before, after);
                           const startX = event.clientX;
                           const move = (moveEvent: MouseEvent) =>
-                            onResizeJoin(before, after, duration + (moveEvent.clientX - startX) / pxPerSec * (edge === 'left' ? -1 : 1));
+                            onResizeJoin(
+                              before,
+                              after,
+                              duration +
+                                ((moveEvent.clientX - startX) / pxPerSec) *
+                                  (edge === 'left' ? -1 : 1),
+                            );
                           const stop = () => {
                             window.removeEventListener('mousemove', move);
                             window.removeEventListener('mouseup', stop);
@@ -855,11 +880,24 @@ export default function Timeline({
                             data-drop-target={hoverJoin === key || undefined}
                             data-has-effect={hasFade || undefined}
                             data-selected={selected || undefined}
-                            style={{ left: after.startTime * pxPerSec, '--join-half-width': Math.max(12, duration * pxPerSec) + 'px' } as React.CSSProperties}
-                            title={hasFade ? `${label} · ${duration.toFixed(2)} s · Delete to remove` : `Drop effect between ${before.name} and ${after.name}`}
+                            style={
+                              {
+                                left: after.startTime * pxPerSec,
+                                '--join-half-width': Math.max(12, duration * pxPerSec) + 'px',
+                              } as React.CSSProperties
+                            }
+                            title={
+                              hasFade
+                                ? `${label} · ${duration.toFixed(2)} s · Delete to remove`
+                                : 'Drop effect between clips'
+                            }
                             role={hasFade ? 'button' : undefined}
                             tabIndex={hasFade ? 0 : -1}
-                            aria-label={hasFade ? `${label} between ${before.name} and ${after.name}, ${duration.toFixed(2)} seconds` : undefined}
+                            aria-label={
+                              hasFade
+                                ? `${label} between clips, ${duration.toFixed(2)} seconds`
+                                : undefined
+                            }
                             onMouseDown={(e) => e.stopPropagation()}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -873,7 +911,11 @@ export default function Timeline({
                             }}
                             onDragOver={(e) => {
                               const types = Array.from(e.dataTransfer.types);
-                              if (!types.includes('clip-effect-transition') || !types.includes('clip-effect-' + group)) return;
+                              if (
+                                !types.includes('clip-effect-transition') ||
+                                !types.includes('clip-effect-' + group)
+                              )
+                                return;
                               e.preventDefault();
                               e.stopPropagation();
                               e.dataTransfer.dropEffect = 'copy';
@@ -881,22 +923,39 @@ export default function Timeline({
                               setHoverBlock(null);
                             }}
                             onDragLeave={(e) => {
-                              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHoverJoin(null);
+                              if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+                                setHoverJoin(null);
                             }}
                             onDrop={(e) => {
                               setHoverJoin(null);
                               const types = Array.from(e.dataTransfer.types);
-                              if (!types.includes('clip-effect-transition') || !types.includes('clip-effect-' + group)) return;
+                              if (
+                                !types.includes('clip-effect-transition') ||
+                                !types.includes('clip-effect-' + group)
+                              )
+                                return;
                               e.preventDefault();
                               e.stopPropagation();
                               onDropBetweenMedia(e, before, after);
                             }}
                           >
-                            {hasFade && <>
-                              <span className="timeline-join-band" aria-hidden="true">{label} · {duration.toFixed(1)}s</span>
-                              <span className="timeline-join-handle timeline-join-handle-left" onMouseDown={(e) => startResize(e, 'left')} aria-hidden="true" />
-                              <span className="timeline-join-handle timeline-join-handle-right" onMouseDown={(e) => startResize(e, 'right')} aria-hidden="true" />
-                            </>}
+                            {hasFade && (
+                              <>
+                                <span className="timeline-join-band" aria-hidden="true">
+                                  {label} · {duration.toFixed(1)}s
+                                </span>
+                                <span
+                                  className="timeline-join-handle timeline-join-handle-left"
+                                  onMouseDown={(e) => startResize(e, 'left')}
+                                  aria-hidden="true"
+                                />
+                                <span
+                                  className="timeline-join-handle timeline-join-handle-right"
+                                  onMouseDown={(e) => startResize(e, 'right')}
+                                  aria-hidden="true"
+                                />
+                              </>
+                            )}
                           </div>
                         );
                       })}

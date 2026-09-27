@@ -5,17 +5,10 @@ import App from './App';
 import AuthGate from './AuthGate';
 import './index.css';
 import { initializeTheme } from './theme';
-import LandingPage from './LandingPage';
 
 initializeTheme();
 const root = ReactDOM.createRoot(document.getElementById('root')!);
-const publicHome =
-  location.pathname === '/' &&
-  !location.search &&
-  !location.hash &&
-  !/\bElectron\//.test(navigator.userAgent);
-if (publicHome) root.render(<LandingPage />);
-else void openWorkspace();
+void openWorkspace();
 async function openWorkspace() {
   // Retire the old local proxy without deleting browser project data.
   if (navigator.serviceWorker) {

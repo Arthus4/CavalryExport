@@ -267,7 +267,11 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           </div>
         ) : (
           <form key={step} className="login-step" onSubmit={submit} aria-busy={busy}>
-            {step === 1 && <button className="login-back" type="button" disabled={busy} onClick={changeEmail}><I.Back /> Back</button>}
+            {step === 1 && (
+              <button className="login-back" type="button" disabled={busy} onClick={changeEmail}>
+                <I.Back /> Back
+              </button>
+            )}
             <header className="login-heading">
               <h1>{title}</h1>
               {step === 1 && <p>Enter the 6-digit code from your authenticator.</p>}

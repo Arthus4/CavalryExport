@@ -23,7 +23,9 @@ export function WorkspaceTopbar({
 }) {
   return (
     <AppHeader className="editor-topbar">
-      {navigation ? navigation(tabs) : (
+      {navigation ? (
+        navigation(tabs)
+      ) : (
         <>
           <button className="projects-back" aria-label="Home" title="Home" onClick={onHome}>
             <Brand markOnly />

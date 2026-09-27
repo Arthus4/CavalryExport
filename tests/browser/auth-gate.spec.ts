@@ -13,9 +13,7 @@ test('legacy local preferences cannot redirect cloud requests to the old compani
   expect(localRequests).toEqual([]);
 });
 
-test('minimal login keeps equal margins and supports security and activation', async ({
-  page,
-}) => {
+test('minimal login keeps equal margins and supports security and activation', async ({ page }) => {
   await page.route('**/api/auth/session', (r) =>
     r.fulfill({ json: { email: null, owner: false, configured: true } }),
   );
@@ -203,15 +201,4 @@ test('complete codes submit once; failures allow correction and formatted paste'
   // A failed automatic attempt never loops, but explicit retries remain possible.
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect.poll(() => codes).toEqual(['123456', '654321', '654321']);
-});
-
-test('public home opens the application through its launch link', async ({ page }) => {
-  await page.route('**/api/auth/session', (route) =>
-    route.fulfill({ json: { email: null, owner: false, configured: true } }),
-  );
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Create once. Make it move.' })).toBeVisible();
-  await page.getByRole('link', { name: 'LAUNCH APP', exact: true }).click();
-  await expect(page).toHaveURL(/\?app=1$/);
-  await expect(page.getByLabel('Email address')).toBeVisible();
 });

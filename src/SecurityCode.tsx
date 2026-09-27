@@ -46,9 +46,11 @@ export default function SecurityCode({
           onPaste={(event) => {
             event.preventDefault();
             const digits = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
-            digits.split('').forEach((_, index) =>
-              window.setTimeout(() => onChange(digits.slice(0, index + 1)), index * 55),
-            );
+            digits
+              .split('')
+              .forEach((_, index) =>
+                window.setTimeout(() => onChange(digits.slice(0, index + 1)), index * 55),
+              );
           }}
         />
         <div className="security-code-slots" aria-hidden="true">

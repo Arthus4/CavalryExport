@@ -272,7 +272,8 @@ export async function createApp({
             archive(
               selected.map((j, i) => ({
                 path: j.file,
-                name: i + 1 + '-cavalry-' + (j.format || 'montage') + '.' + outputExtension(j.format),
+                name:
+                  i + 1 + '-cavalry-' + (j.format || 'montage') + '.' + outputExtension(j.format),
               })),
             ),
           );

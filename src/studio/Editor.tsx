@@ -147,8 +147,12 @@ export default function Editor({
   ];
   const [compFields, setCompFields] = useState<Record<string, CompField[]>>(initial.compFields);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [selectedJoin, setSelectedJoin] = useState<{ beforeId: string; afterId: string } | null>(null);
-  const [selectedFade, setSelectedFade] = useState<{ id: string; side: 'start' | 'end' } | null>(null);
+  const [selectedJoin, setSelectedJoin] = useState<{ beforeId: string; afterId: string } | null>(
+    null,
+  );
+  const [selectedFade, setSelectedFade] = useState<{ id: string; side: 'start' | 'end' } | null>(
+    null,
+  );
   useEffect(() => {
     if (selectedId) {
       setSelectedJoin(null);
@@ -252,8 +256,19 @@ export default function Editor({
   // editable state references so StrictMode also leaves the revision intact.
   const lastProjectState = useRef<{ key: string; values: unknown[] }>({
     key: compositionKey,
-    values: [sessionName, motionBlocks, overlayBlocks, audioBlocks, videoMediaBlocks,
-      sources, compFields, resolution, outputFormat, trackCounts, trackNames],
+    values: [
+      sessionName,
+      motionBlocks,
+      overlayBlocks,
+      audioBlocks,
+      videoMediaBlocks,
+      sources,
+      compFields,
+      resolution,
+      outputFormat,
+      trackCounts,
+      trackNames,
+    ],
   });
   useEffect(() => {
     const state = [
@@ -273,7 +288,8 @@ export default function Editor({
       lastProjectState.current = { key: compositionKey, values: state };
       return;
     }
-    if (state.every((value, index) => Object.is(value, lastProjectState.current.values[index]))) return;
+    if (state.every((value, index) => Object.is(value, lastProjectState.current.values[index])))
+      return;
     lastProjectState.current = { key: compositionKey, values: state };
     onProjectChange({
       id: initial.id,
@@ -410,7 +426,10 @@ export default function Editor({
         const destinationLane = laneOf(original) + (validLane ? laneDelta : 0);
         const movingIds = new Set(peers.map((b) => b.id));
         const snapCandidates = ia.origMedia
-          .filter((b) => !movingIds.has(b.id) && b.track === original.track && laneOf(b) === destinationLane)
+          .filter(
+            (b) =>
+              !movingIds.has(b.id) && b.track === original.track && laneOf(b) === destinationLane,
+          )
           .flatMap((b) => [
             b.startTime + b.duration - original.startTime,
             b.startTime - original.startTime - original.duration,
@@ -422,8 +441,7 @@ export default function Editor({
               : best,
           null,
         );
-        if (closest !== null && Math.abs(closest - rawDelta) * pxPerSec <= 14)
-          moveDelta = closest;
+        if (closest !== null && Math.abs(closest - rawDelta) * pxPerSec <= 14) moveDelta = closest;
       }
       const delta = Math.max(
         -Math.min(...(peers.length ? peers.map((b) => b.startTime) : [ia.origStartTime])),
@@ -507,16 +525,23 @@ export default function Editor({
       const laneBlocks = [...motionBlocks, ...overlayBlocks, ...videoMediaBlocks]
         .filter((b) => laneOf(b) === lane)
         .sort((a, b) => a.startTime - b.startTime);
-      const b = laneBlocks.filter((b) => time >= b.startTime && time < b.startTime + b.duration).at(-1);
-      const next = b && laneBlocks.find((candidate) => candidate.startTime >= b.startTime + b.duration - 0.04);
+      const b = laneBlocks
+        .filter((b) => time >= b.startTime && time < b.startTime + b.duration)
+        .at(-1);
+      const next =
+        b && laneBlocks.find((candidate) => candidate.startTime >= b.startTime + b.duration - 0.04);
       const overlap = b && next ? crossfadeDuration(b, next) : 0;
-      const transitionReady = !next || !overlap || time < next.startTime - overlap || !!readyScenes[next.id + ':media'];
-      return transitionReady && (
-        !b ||
-        ('compId' in b
-          ? !LIBRARY.find((c) => c.id === b.compId)?.imported ||
-            !!readyScenes[b.id + ':' + (outputFormat ?? 'native')]
-          : !!readyScenes[b.id + ':media'])
+      const transitionReady =
+        !next ||
+        !overlap ||
+        time < next.startTime - overlap ||
+        !!readyScenes[next.id + ('compId' in next ? ':' + (outputFormat ?? 'native') : ':media')];
+      return (
+        transitionReady &&
+        (!b ||
+          ('compId' in b
+            ? !!readyScenes[b.id + ':' + (outputFormat ?? 'native')]
+            : !!readyScenes[b.id + ':media']))
       );
     });
   const readiness = useRef(readyAt);
@@ -679,9 +704,19 @@ export default function Editor({
       if ((e.key === 'Delete' || e.key === 'Backspace') && !inEl) {
         if (selectedFade) {
           e.preventDefault();
-          updateMediaEffects(selectedFade.id, selectedFade.side === 'start'
-            ? { fadeIn: 0, blackFadeIn: 0 }
-            : { fadeOut: 0, blackFadeOut: 0 });
+          const block = [
+            ...motionBlocks,
+            ...overlayBlocks,
+            ...audioBlocks,
+            ...videoMediaBlocks,
+          ].find((item) => item.id === selectedFade.id);
+          if (block)
+            updateFadeEffects(
+              block,
+              selectedFade.side === 'start'
+                ? { fadeIn: 0, blackFadeIn: 0 }
+                : { fadeOut: 0, blackFadeOut: 0 },
+            );
           setSelectedFade(null);
         } else if (selectedJoin) {
           e.preventDefault();
@@ -962,24 +997,54 @@ export default function Editor({
     setAudioBlocks(update);
     setVideoMediaBlocks(update);
   };
+  const updateMotionEffects = (id: string, patch: Partial<MotionBlock>) => {
+    setMotionBlocks((items) =>
+      items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    );
+  };
+  const updateFadeEffects = (block: MotionBlock | MediaBlock, patch: Partial<MotionBlock>) => {
+    if ('compId' in block) updateMotionEffects(block.id, patch);
+    else updateMediaEffects(block.id, patch);
+  };
   const clearJoin = (beforeId: string, afterId: string) => {
-    updateMediaEffects(beforeId, { fadeOut: 0, blackFadeOut: 0 });
-    updateMediaEffects(afterId, { fadeIn: 0, blackFadeIn: 0 });
+    const blocks = [...motionBlocks, ...overlayBlocks, ...audioBlocks, ...videoMediaBlocks];
+    const before = blocks.find((block) => block.id === beforeId);
+    const after = blocks.find((block) => block.id === afterId);
+    if (before) updateFadeEffects(before, { fadeOut: 0, blackFadeOut: 0 });
+    if (after) updateFadeEffects(after, { fadeIn: 0, blackFadeIn: 0 });
     setSelectedJoin(null);
   };
-  const resizeJoin = (before: MediaBlock, after: MediaBlock, duration: number) => {
-    const value = Math.min(before.duration, after.duration, Math.max(1 / FPS, Math.round(duration * FPS) / FPS));
-    if (before.fadeOut) updateMediaEffects(before.id, { fadeOut: value });
-    if (before.blackFadeOut) updateMediaEffects(before.id, { blackFadeOut: value });
-    if (after.fadeIn) updateMediaEffects(after.id, { fadeIn: value });
-    if (after.blackFadeIn) updateMediaEffects(after.id, { blackFadeIn: value });
+  const resizeJoin = (
+    before: MotionBlock | MediaBlock,
+    after: MotionBlock | MediaBlock,
+    duration: number,
+  ) => {
+    const value = Math.min(
+      before.duration,
+      after.duration,
+      Math.max(1 / FPS, Math.round(duration * FPS) / FPS),
+    );
+    if (before.fadeOut) updateFadeEffects(before, { fadeOut: value });
+    if (before.blackFadeOut) updateFadeEffects(before, { blackFadeOut: value });
+    if (after.fadeIn) updateFadeEffects(after, { fadeIn: value });
+    if (after.blackFadeIn) updateFadeEffects(after, { blackFadeIn: value });
   };
-  const resizeClipFade = (block: MediaBlock, side: 'start' | 'end', duration: number) => {
+  const resizeClipFade = (
+    block: MotionBlock | MediaBlock,
+    side: 'start' | 'end',
+    duration: number,
+  ) => {
     const value = Math.min(block.duration, Math.max(1 / FPS, Math.round(duration * FPS) / FPS));
     if (side === 'start') {
-      updateMediaEffects(block.id, { ...(block.fadeIn ? { fadeIn: value } : {}), ...(block.blackFadeIn ? { blackFadeIn: value } : {}) });
+      updateFadeEffects(block, {
+        ...(block.fadeIn ? { fadeIn: value } : {}),
+        ...(block.blackFadeIn ? { blackFadeIn: value } : {}),
+      });
     } else {
-      updateMediaEffects(block.id, { ...(block.fadeOut ? { fadeOut: value } : {}), ...(block.blackFadeOut ? { blackFadeOut: value } : {}) });
+      updateFadeEffects(block, {
+        ...(block.fadeOut ? { fadeOut: value } : {}),
+        ...(block.blackFadeOut ? { blackFadeOut: value } : {}),
+      });
     }
   };
   const applyClipEffect = (effectId: string, block: MediaBlock, side: 'start' | 'end') => {
@@ -990,25 +1055,78 @@ export default function Editor({
     }
     updateMediaEffects(block.id, patch);
     setSelectedJoin(null);
-    const fade = 'fadeIn' in patch || 'fadeOut' in patch || 'blackFadeIn' in patch || 'blackFadeOut' in patch;
+    const fade =
+      'fadeIn' in patch || 'fadeOut' in patch || 'blackFadeIn' in patch || 'blackFadeOut' in patch;
     setSelectedFade(fade ? { id: block.id, side } : null);
     setSelectedId(fade ? null : block.id);
     setEditError('');
   };
-  const dropOnMedia = (event: React.DragEvent, block: MediaBlock, side: 'start' | 'end') => {
+  const dropOnMedia = (
+    event: React.DragEvent,
+    block: MotionBlock | MediaBlock,
+    side: 'start' | 'end',
+  ) => {
     const effectId = event.dataTransfer.getData('application/x-cavalry-clip-effect');
-    if (effectId) applyClipEffect(effectId, block, side);
+    if (!effectId) return;
+    if ('compId' in block) {
+      const duration = Math.min(1, block.duration);
+      const patch =
+        effectId === 'crossfade'
+          ? side === 'start'
+            ? { fadeIn: duration, blackFadeIn: 0 }
+            : { fadeOut: duration, blackFadeOut: 0 }
+          : effectId === 'fade-to-black'
+            ? side === 'start'
+              ? { blackFadeIn: duration, fadeIn: 0 }
+              : { blackFadeOut: duration, fadeOut: 0 }
+            : effectId === 'fade-from-black'
+              ? { blackFadeIn: duration, fadeIn: 0 }
+              : null;
+      if (!patch) return;
+      updateMotionEffects(block.id, patch);
+      setSelectedFade({ id: block.id, side });
+      setSelectedJoin(null);
+      setSelectedId(null);
+    } else applyClipEffect(effectId, block, side);
   };
-  const dropBetweenMedia = (event: React.DragEvent, before: MediaBlock, after: MediaBlock) => {
+  const dropBetweenMedia = (
+    event: React.DragEvent,
+    before: MotionBlock | MediaBlock,
+    after: MotionBlock | MediaBlock,
+  ) => {
     const effectId = event.dataTransfer.getData('application/x-cavalry-clip-effect');
-    if (!['fade-to-black', 'fade-from-black', 'crossfade', 'audio-fade-in', 'audio-fade-out'].includes(effectId)) return;
+    if (
+      ![
+        'fade-to-black',
+        'fade-from-black',
+        'crossfade',
+        'audio-fade-in',
+        'audio-fade-out',
+      ].includes(effectId)
+    )
+      return;
     const beforePatch = ['fade-from-black', 'audio-fade-in'].includes(effectId)
-      ? null : clipEffectPatch(effectId, before, 'end');
-    const afterPatch = effectId === 'audio-fade-out'
-      ? null : clipEffectPatch(effectId, after, 'start');
+      ? null
+      : 'compId' in before
+        ? effectId === 'crossfade'
+          ? { fadeOut: Math.min(1, before.duration) }
+          : effectId === 'fade-to-black'
+            ? { blackFadeOut: Math.min(1, before.duration) }
+            : null
+        : clipEffectPatch(effectId, before, 'end');
+    const afterPatch =
+      effectId === 'audio-fade-out'
+        ? null
+        : 'compId' in after
+          ? effectId === 'crossfade'
+            ? { fadeIn: Math.min(1, after.duration) }
+            : ['fade-to-black', 'fade-from-black'].includes(effectId)
+              ? { blackFadeIn: Math.min(1, after.duration) }
+              : null
+          : clipEffectPatch(effectId, after, 'start');
     if (!beforePatch && !afterPatch) return;
-    updateMediaEffects(before.id, { fadeOut: 0, blackFadeOut: 0, ...beforePatch });
-    updateMediaEffects(after.id, { fadeIn: 0, blackFadeIn: 0, ...afterPatch });
+    updateFadeEffects(before, { fadeOut: 0, blackFadeOut: 0, ...beforePatch });
+    updateFadeEffects(after, { fadeIn: 0, blackFadeIn: 0, ...afterPatch });
     setSelectedJoin({ beforeId: before.id, afterId: after.id });
     setSelectedFade(null);
     setSelectedId(null);
@@ -1063,7 +1181,6 @@ export default function Editor({
       .filter((b) => laneOf(b) === lane)
       .sort((a, b) => a.startTime - b.startTime);
     for (let i = 1; i < clips.length; i++) {
-      if ('compId' in clips[i - 1] || 'compId' in clips[i]) continue;
       const overlap = crossfadeDuration(clips[i - 1], clips[i]);
       if (overlap) {
         crossfadeIn.set(clips[i].id, overlap);
@@ -1085,23 +1202,33 @@ export default function Editor({
     const block = candidates
       .filter((b) => laneOf(b) === lane)
       .sort((a, b) => b.startTime - a.startTime)[0];
-    const loadingPrevious = block && !('compId' in block) && !readyScenes[block.id + ':media']
-      ? [...overlayBlocks, ...videoMediaBlocks].find((b) =>
-          laneOf(b) === lane && Math.abs(b.startTime + b.duration - block.startTime) < 0.04)
-      : null;
+    const loadingPrevious =
+      block &&
+      !readyScenes[block.id + ('compId' in block ? ':' + (outputFormat ?? 'native') : ':media')]
+        ? laneVisuals.find(
+            (b) =>
+              laneOf(b) === lane && Math.abs(b.startTime + b.duration - block.startTime) < 0.04,
+          )
+        : null;
     if (loadingPrevious) return [loadingPrevious];
-    const incoming = [...overlayBlocks, ...videoMediaBlocks].find((b) => {
+    const incoming = laneVisuals.find((b) => {
       const overlap = crossfadeIn.get(b.id) ?? 0;
-      return overlap && laneOf(b) === lane && viewTime >= b.startTime - overlap && viewTime < b.startTime;
+      return (
+        overlap && laneOf(b) === lane && viewTime >= b.startTime - overlap && viewTime < b.startTime
+      );
     });
     if (block) return incoming ? [block, incoming] : [block];
     const next = laneVisuals.find((b) => b.startTime > viewTime);
-    const previous = next && laneVisuals.find((b) =>
-      b.startTime + b.duration <= viewTime &&
-      next.startTime - b.startTime - b.duration > 0 &&
-      next.startTime - b.startTime - b.duration <= 0.04 &&
-      viewTime < next.startTime);
-    return previous ? incoming ? [previous, incoming] : [previous] : [];
+    const previous =
+      next &&
+      laneVisuals.find(
+        (b) =>
+          b.startTime + b.duration <= viewTime &&
+          next.startTime - b.startTime - b.duration > 0 &&
+          next.startTime - b.startTime - b.duration <= 0.04 &&
+          viewTime < next.startTime,
+      );
+    return previous ? (incoming ? [previous, incoming] : [previous]) : [];
   });
   const upcoming = trackNames.flatMap((_, lane) => {
     const block = [...motionBlocks, ...overlayBlocks, ...videoMediaBlocks]
@@ -1114,8 +1241,10 @@ export default function Editor({
       .sort((a, b) => a.startTime - b.startTime)[0];
     return block ? [block] : [];
   });
-  const prepared = [...visible, ...[...candidates, ...upcoming].filter((b) => !visible.some((v) => v.id === b.id))]
-    .filter((b, i, items) => items.findIndex((item) => item.id === b.id) === i);
+  const prepared = [
+    ...visible,
+    ...[...candidates, ...upcoming].filter((b) => !visible.some((v) => v.id === b.id)),
+  ].filter((b, i, items) => items.findIndex((item) => item.id === b.id) === i);
   const libraryPreview = previewSource ? (
     <div
       className="composition-stack library-canvas-preview"
@@ -1143,9 +1272,7 @@ export default function Editor({
       />
     </div>
   ) : null;
-  const mediaView = prepared.some(
-    (b) => !('compId' in b) || LIBRARY.find((c) => c.id === b.compId)?.imported,
-  ) ? (
+  const mediaView = prepared.length ? (
     <div
       {...viewportDrop}
       className="composition-stack"
@@ -1164,13 +1291,27 @@ export default function Editor({
           style={{
             visibility: visible.some((v) => v.id === b.id) ? 'visible' : 'hidden',
             zIndex: laneOf(b) * 2 + 1 + (!('compId' in b) && viewTime < b.startTime ? 1 : 0),
-            opacity: 'compId' in b || viewTime >= b.startTime + b.duration ? 1 : viewTime < b.startTime
-              ? Math.max(0, Math.min(1, (viewTime - b.startTime + (crossfadeIn.get(b.id) ?? 0)) / (crossfadeIn.get(b.id) ?? 1)))
-              : fadeLevel({ ...b, fadeIn: crossfadeIn.has(b.id) ? 0 : b.fadeIn, fadeOut: crossfadeOut.has(b.id) ? 0 : b.fadeOut }, viewTime - b.startTime),
-            filter:
-              'compId' in b
-                ? undefined
-                : `brightness(${(b.brightness ?? 1) * (viewTime >= b.startTime + b.duration ? 1 : fadeLevel({ fadeIn: b.blackFadeIn, fadeOut: b.blackFadeOut, duration: b.duration }, viewTime - b.startTime))}) contrast(${b.contrast ?? 1}) saturate(${b.saturation ?? 1})`,
+            opacity:
+              viewTime >= b.startTime + b.duration
+                ? 1
+                : viewTime < b.startTime
+                  ? Math.max(
+                      0,
+                      Math.min(
+                        1,
+                        (viewTime - b.startTime + (crossfadeIn.get(b.id) ?? 0)) /
+                          (crossfadeIn.get(b.id) ?? 1),
+                      ),
+                    )
+                  : fadeLevel(
+                      {
+                        ...b,
+                        fadeIn: crossfadeIn.has(b.id) ? 0 : b.fadeIn,
+                        fadeOut: crossfadeOut.has(b.id) ? 0 : b.fadeOut,
+                      },
+                      viewTime - b.startTime,
+                    ),
+            filter: `brightness(${('brightness' in b ? (b.brightness ?? 1) : 1) * (viewTime >= b.startTime + b.duration ? 1 : fadeLevel({ fadeIn: b.blackFadeIn, fadeOut: b.blackFadeOut, duration: b.duration }, viewTime - b.startTime))})${'contrast' in b ? ` contrast(${b.contrast ?? 1}) saturate(${b.saturation ?? 1})` : ''}`,
             pointerEvents: visible.at(-1)?.id === b.id ? 'auto' : 'none',
           }}
           aria-hidden={!visible.some((v) => v.id === b.id)}
@@ -1178,7 +1319,7 @@ export default function Editor({
           {'compId' in b ? (
             (() => {
               const template = LIBRARY.find((c) => c.id === b.compId);
-              return template?.imported ? (
+              return template ? (
                 <LivePreview
                   onReady={(ready) => sceneReady(b.id + ':' + (outputFormat ?? 'native'), ready)}
                   comp={{
@@ -1186,7 +1327,7 @@ export default function Editor({
                     format: outputFormat,
                     fields: compFields[b.id] ?? template.fields,
                   }}
-                  time={Math.max(0, viewTime - b.startTime)}
+                  time={Math.max(0, Math.min(b.duration, viewTime - b.startTime))}
                   controls={false}
                   onTogglePlay={togglePlay}
                   onPause={() => {
@@ -1203,10 +1344,19 @@ export default function Editor({
             <MediaPreview
               onReady={(ready) => sceneReady(b.id + ':media', ready)}
               source={mediaSource(b)}
-              time={(b.sourceOffset ?? 0) + (viewTime >= b.startTime + b.duration
-                ? Math.max(0, b.duration - 0.001)
-                : Math.max(0, viewTime - b.startTime))}
-              playing={playing && renderReady && viewTime >= b.startTime && viewTime < b.startTime + b.duration && visible.some((v) => v.id === b.id)}
+              time={
+                (b.sourceOffset ?? 0) +
+                (viewTime >= b.startTime + b.duration
+                  ? Math.max(0, b.duration - 0.001)
+                  : Math.max(0, viewTime - b.startTime))
+              }
+              playing={
+                playing &&
+                renderReady &&
+                viewTime >= b.startTime &&
+                viewTime < b.startTime + b.duration &&
+                visible.some((v) => v.id === b.id)
+              }
               muted={b.muted}
               volume={(b.volume ?? 1) * fadeLevel(b, viewTime - b.startTime)}
               speed={speed}
@@ -1453,9 +1603,11 @@ export default function Editor({
                 setPreviewSource((current) => (current?.id === s.id ? null : s));
               }}
               previewSourceId={previewSource?.id}
-              onApplyClipEffect={(id) => selectedMediaBlock
-                ? applyClipEffect(id, selectedMediaBlock, 'end')
-                : setEditError('Select a video or audio clip, or drag the effect onto one.')}
+              onApplyClipEffect={(id) =>
+                selectedMediaBlock
+                  ? applyClipEffect(id, selectedMediaBlock, 'end')
+                  : setEditError('Select a video or audio clip, or drag the effect onto one.')
+              }
             />
           </DockPanel>
 
@@ -1995,7 +2147,11 @@ export default function Editor({
                   pxPerSec={pxPerSec}
                   onSeek={seek}
                   onStartInteraction={handleStartInteraction}
-                  onSelectBlock={(id) => { setSelectedJoin(null); setSelectedFade(null); setSelectedId(id); }}
+                  onSelectBlock={(id) => {
+                    setSelectedJoin(null);
+                    setSelectedFade(null);
+                    setSelectedId(id);
+                  }}
                   onSelectJoin={(before, after) => {
                     setSelectedJoin({ beforeId: before.id, afterId: after.id });
                     setSelectedFade(null);

@@ -120,7 +120,7 @@
   --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
   --opacity-disabled: 0.45;
 }
-/* One palette for the website and companion; artwork keeps its original colors. */
+/* One palette for the web app and companion; artwork keeps its original colors. */
 
 :root[data-theme='light'] {
   --color-glass: #ffffffcc;

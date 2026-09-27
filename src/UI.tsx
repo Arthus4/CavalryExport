@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import I from './editor/Icons';
 
 export function ProgressRing({ label, value }: { label: string; value?: number }) {
   const progress =
@@ -44,13 +45,13 @@ export function PageHeading({
   headingProps?: ComponentProps<'h1'>;
 }) {
   return (
-    <div className="ui-page-heading">
+    <header className="ui-page-heading">
       <div>
         <h1 {...headingProps}>{title}</h1>
-        <p>{description}</p>
+        {description && <p>{description}</p>}
       </div>
       {children}
-    </div>
+    </header>
   );
 }
 
@@ -95,6 +96,47 @@ export function IconButton({
       title={label}
       {...props}
     />
+  );
+}
+
+export function SelectionActions({
+  count,
+  disabled = false,
+  inactive = false,
+  label,
+  clearLabel = 'Clear selection',
+  trashLabel = 'Move ' + count + ' to Trash',
+  onClear,
+  onTrash,
+  children,
+}: {
+  count: number;
+  disabled?: boolean;
+  inactive?: boolean;
+  label: string;
+  clearLabel?: string;
+  trashLabel?: string;
+  onClear: () => void;
+  onTrash: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      className="file-selection-bar"
+      role="group"
+      aria-label={label}
+      data-hidden={inactive || undefined}
+      aria-hidden={inactive || undefined}
+    >
+      {children}
+      <IconButton label={clearLabel} disabled={disabled || !count} onClick={onClear}>
+        <I.Close />
+      </IconButton>
+      <span aria-live="polite">{count} selected</span>
+      <IconButton label={trashLabel} disabled={disabled || !count} onClick={onTrash}>
+        <I.Trash />
+      </IconButton>
+    </div>
   );
 }
 

@@ -1,4 +1,9 @@
-import { validateEffects, videoEffects, audioEffects, crossfadeDuration } from '../shared/clipEffects.mjs';
+import {
+  validateEffects,
+  videoEffects,
+  audioEffects,
+  crossfadeDuration,
+} from '../shared/clipEffects.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtemp, writeFile, rm, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -222,9 +227,12 @@ export async function renderMontage(renderer, montage, format, id, progress) {
         .map((clip, index) => ({ ...clip, index }))
         .filter((b) => b.kind !== 'music')
         .sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0) || a.startTime - b.startTime);
-      const crossfadeIn = new Map(), crossfadeOut = new Set(), tailHold = new Map();
+      const crossfadeIn = new Map(),
+        crossfadeOut = new Set(),
+        tailHold = new Map();
       for (let i = 1; i < visuals.length; i++) {
-        const before = visuals[i - 1], after = visuals[i];
+        const before = visuals[i - 1],
+          after = visuals[i];
         if (before.lane !== after.lane) continue;
         const gap = after.startTime - before.startTime - before.duration;
         if (gap > 0 && gap <= 0.04) tailHold.set(before.index, gap);

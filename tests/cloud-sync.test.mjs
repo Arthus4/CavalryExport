@@ -120,18 +120,51 @@ test('cloud media survives interrupted uploads, isolates accounts and verifies c
     assert.equal((await request(upload, 'PUT', {})).status, 200, 'commit is idempotent');
     const manifest = await (await request('/api/cloud/manifest')).json();
     assert.equal(manifest.files.length, 1);
-    const organization = await (await request('/api/cloud/organization', 'POST', { action: 'create', name: 'Rushes' })).json();
+    const organization = await (
+      await request('/api/cloud/organization', 'POST', { action: 'create', name: 'Rushes' })
+    ).json();
     const folderId = organization.folders[0].id;
     const fileKey = manifest.files[0].kind + ':' + manifest.files[0].id;
-    assert.equal((await request('/api/cloud/organization', 'POST', { action: 'move', folderId, files: [fileKey] })).status, 200);
-    assert.equal((await request('/api/cloud/organization', 'POST', { action: 'move', folderId, files: [fileKey] }, 'bob')).status, 404);
-    assert.equal((await request('/api/cloud/organization', 'POST', { action: 'rename', id: folderId, name: 'Footage' })).status, 200);
+    assert.equal(
+      (
+        await request('/api/cloud/organization', 'POST', {
+          action: 'move',
+          folderId,
+          files: [fileKey],
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (
+        await request(
+          '/api/cloud/organization',
+          'POST',
+          { action: 'move', folderId, files: [fileKey] },
+          'bob',
+        )
+      ).status,
+      404,
+    );
+    assert.equal(
+      (
+        await request('/api/cloud/organization', 'POST', {
+          action: 'rename',
+          id: folderId,
+          name: 'Footage',
+        })
+      ).status,
+      200,
+    );
     await stop();
     await start();
     const organized = await (await request('/api/cloud/files')).json();
     assert.equal(organized.files[0].folderId, folderId);
     assert.equal(organized.folders[0].name, 'Footage');
-    assert.deepEqual((await (await request('/api/cloud/files', 'GET', undefined, 'bob')).json()).folders, []);
+    assert.deepEqual(
+      (await (await request('/api/cloud/files', 'GET', undefined, 'bob')).json()).folders,
+      [],
+    );
     assert.ok(
       Number.isFinite(manifest.files[0].createdAt) && manifest.files[0].createdAt > 0,
       'cloud files expose an upload date for recent sorting',

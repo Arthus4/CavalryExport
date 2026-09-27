@@ -178,32 +178,37 @@ test('dialog errors remain dismissible above a modal', async ({ page }) => {
   await expect(alert).toHaveCount(0);
 });
 
-test('project export is named and fits narrow screens', async ({ page }) => {
+test('Export queue keeps its controls usable on narrow screens', async ({ page }) => {
   await fixture(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?app=1');
   await page.getByRole('button', { name: 'New project', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Editing studio' })).toBeVisible();
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
-  const dialog = page.getByRole('region', { name: 'Project export', exact: true });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Export project' })).toBeVisible();
-  await dialog.getByLabel('File format 1').selectOption('mov');
-  await dialog.getByRole('button', { name: 'Format settings 1' }).click();
-  await expect(dialog.getByText('ProRes 4444 · alpha')).toBeVisible();
-  await expect(dialog.getByLabel('Aspect ratio 1')).toHaveValue('landscape');
-  await dialog.getByRole('button', { name: 'Add export configuration' }).click();
-  await expect(dialog.getByLabel('File format 2')).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Workspace' })
+    .getByRole('button', { name: 'Export' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Export', exact: true })).toBeVisible();
+  const queue = page.getByRole('region', { name: 'Render queue' });
+  await queue.getByLabel('File format 1').selectOption('mov');
+  await queue.getByRole('button', { name: 'Render settings 1' }).click();
+  await expect(
+    queue
+      .getByRole('region', { name: 'Exposed properties for Composition 1 01' })
+      .getByRole('combobox', { name: 'Format' }),
+  ).toHaveValue('mov');
+  await queue.getByRole('button', { name: 'Add render' }).click();
+  await expect(queue.getByLabel('File format 2')).toBeVisible();
   for (const width of [1280, 320]) {
     await page.setViewportSize({ width, height: 800 });
-    await expect(dialog).toBeVisible();
-    const box = await dialog.boundingBox();
-    expect(box!.x).toBeGreaterThanOrEqual(0);
-    expect(box!.width + box!.x).toBeLessThanOrEqual(width);
-    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await page.screenshot({ path: '.cache/ui-export-' + width + '.png' });
+    await expect(queue).toBeVisible();
+    expect(
+      await page.locator('.batch-page').evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
   }
-  await page.locator('.editor-topbar .projects-back').click();
-  await expect(dialog).toBeHidden();
+  await page
+    .getByRole('navigation', { name: 'Workspace' })
+    .getByRole('button', { name: 'Home' })
+    .click();
   await expect(page.getByRole('heading', { name: 'Start creating' })).toBeVisible();
 });

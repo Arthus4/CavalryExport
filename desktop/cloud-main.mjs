@@ -254,8 +254,7 @@ async function launch() {
         else if (url.pathname.endsWith('/open-folder')) {
           const error = await shell.openPath(folder);
           if (error) throw Error(error);
-        } else if (url.pathname.endsWith('/open-studio'))
-          await shell.openExternal(platform + '/?app=1');
+        } else if (url.pathname.endsWith('/open-studio')) await shell.openExternal(platform + '/');
         else if (url.pathname.endsWith('/open-assistant'))
           await shell.openExternal(platform + '/?account=assistant');
         else if (url.pathname.endsWith('/check-updates')) await updates.check(true);
@@ -401,7 +400,7 @@ async function launch() {
           win.focus();
         },
       },
-      { label: 'Open Studio', click: () => void shell.openExternal(platform + '/?app=1') },
+      { label: 'Open Studio', click: () => void shell.openExternal(platform + '/') },
       { type: 'separator' },
       { label: 'Quit', click: () => app.quit() },
     ]),

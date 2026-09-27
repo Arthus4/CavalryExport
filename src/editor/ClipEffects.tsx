@@ -40,11 +40,7 @@ export default function ClipEffects({
           />
         </label>
       ))}
-      <button
-        onClick={() =>
-          onChange({ volume: 1, brightness: 1, contrast: 1, saturation: 1 })
-        }
-      >
+      <button onClick={() => onChange({ volume: 1, brightness: 1, contrast: 1, saturation: 1 })}>
         Reset adjustments
       </button>
     </section>

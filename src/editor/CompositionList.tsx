@@ -300,7 +300,9 @@ export default function CompositionList({
   }
   return (
     <details className="library-root library-compositions" open>
-      <summary><span>Source</span></summary>
+      <summary>
+        <span>Source</span>
+      </summary>
       {workspace.assetGroups.map((group) => (
         <details key={group.id} className="library-asset-group" open>
           <summary

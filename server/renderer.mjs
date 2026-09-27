@@ -126,21 +126,30 @@ export class Renderer {
                 alpha ? 'black@0' : 'black'
               },scale=trunc(iw/2)*2:trunc(ih/2)*2`;
               const codec = mov
-                ? ['-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le', '-alpha_bits', '16']
-                : alpha
-                ? ['-c:v', 'ffv1', '-pix_fmt', 'bgra']
-                : [
+                ? [
                     '-c:v',
-                    'libx264',
-                    '-preset',
-                    'veryfast',
-                    '-crf',
-                    '20',
+                    'prores_ks',
+                    '-profile:v',
+                    '4',
                     '-pix_fmt',
-                    'yuv420p',
-                    '-movflags',
-                    '+faststart',
-                  ];
+                    'yuva444p10le',
+                    '-alpha_bits',
+                    '16',
+                  ]
+                : alpha
+                  ? ['-c:v', 'ffv1', '-pix_fmt', 'bgra']
+                  : [
+                      '-c:v',
+                      'libx264',
+                      '-preset',
+                      'veryfast',
+                      '-crf',
+                      '20',
+                      '-pix_fmt',
+                      'yuv420p',
+                      '-movflags',
+                      '+faststart',
+                    ];
               encoder = spawn(
                 ffmpegPath,
                 [

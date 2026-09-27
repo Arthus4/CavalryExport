@@ -109,7 +109,11 @@ export function cloudSync({ dir, auth, projects, db, jobs, mediaDir }) {
         .filter((file) => trash[file.kind + ':' + file.id])
         .map((file) => file.path),
       files: files
-        .map((file) => ({ ...file, folderId: organization.files[file.kind + ':' + file.id] || '', trashedAt: trash[file.kind + ':' + file.id] || null }))
+        .map((file) => ({
+          ...file,
+          folderId: organization.files[file.kind + ':' + file.id] || '',
+          trashedAt: trash[file.kind + ':' + file.id] || null,
+        }))
         .filter((file) => includeTrash || !file.trashedAt),
       projects: documents.map((p) => ({
         id: p.id,
@@ -322,9 +326,21 @@ export function cloudSync({ dir, auth, projects, db, jobs, mediaDir }) {
             const organization = await readOrganization(owner);
             if (value.action === 'create' || value.action === 'rename') {
               const name = typeof value.name === 'string' ? value.name.trim() : '';
-              if (!name || name.length > 80 || /[\x00-\x1f/\\]/.test(name))
+              if (
+                !name ||
+                name.length > 80 ||
+                [...name].some(
+                  (character) =>
+                    character.charCodeAt(0) < 32 || character === '/' || character === '\\',
+                )
+              )
                 throw new HttpError(400, 'Choose a folder name of 1–80 characters.');
-              if (organization.folders.some((folder) => folder.id !== value.id && folder.name.toLowerCase() === name.toLowerCase()))
+              if (
+                organization.folders.some(
+                  (folder) =>
+                    folder.id !== value.id && folder.name.toLowerCase() === name.toLowerCase(),
+                )
+              )
                 throw new HttpError(409, 'A folder with this name already exists.');
               if (value.action === 'create') organization.folders.push({ id: randomUUID(), name });
               else {
@@ -333,17 +349,37 @@ export function cloudSync({ dir, auth, projects, db, jobs, mediaDir }) {
                 folder.name = name;
               }
             } else if (value.action === 'move') {
-              if (value.folderId !== '' && !organization.folders.some((folder) => folder.id === value.folderId))
+              if (
+                value.folderId !== '' &&
+                !organization.folders.some((folder) => folder.id === value.folderId)
+              )
                 throw new HttpError(404, 'Folder not found.');
-              const available = new Set((await manifest(owner)).files.map((file) => file.kind + ':' + file.id));
-              if (!Array.isArray(value.files) || !value.files.length || value.files.length > 500 || value.files.some((key) => !available.has(key)))
+              const available = new Set(
+                (await manifest(owner)).files.map((file) => file.kind + ':' + file.id),
+              );
+              if (
+                !Array.isArray(value.files) ||
+                !value.files.length ||
+                value.files.length > 500 ||
+                value.files.some((key) => !available.has(key))
+              )
                 throw new HttpError(400, 'Invalid file selection.');
               for (const key of value.files) organization.files[key] = value.folderId;
             } else if (value.action === 'move-projects') {
-              if (value.folderId !== '' && !organization.folders.some((folder) => folder.id === value.folderId))
+              if (
+                value.folderId !== '' &&
+                !organization.folders.some((folder) => folder.id === value.folderId)
+              )
                 throw new HttpError(404, 'Folder not found.');
-              const available = new Set((await projects.repo.list(owner)).map((project) => project.id));
-              if (!Array.isArray(value.projects) || !value.projects.length || value.projects.length > 500 || value.projects.some((projectId) => !available.has(projectId)))
+              const available = new Set(
+                (await projects.repo.list(owner)).map((project) => project.id),
+              );
+              if (
+                !Array.isArray(value.projects) ||
+                !value.projects.length ||
+                value.projects.length > 500 ||
+                value.projects.some((projectId) => !available.has(projectId))
+              )
                 throw new HttpError(400, 'Invalid project selection.');
               organization.projects ||= {};
               for (const projectId of value.projects) {
@@ -365,8 +401,7 @@ export function cloudSync({ dir, auth, projects, db, jobs, mediaDir }) {
             await rename(target + '.pending', target);
             send(res, 200, organization);
           });
-        }
-        else if (path === '/api/cloud/trash' && req.method === 'DELETE') {
+        } else if (path === '/api/cloud/trash' && req.method === 'DELETE') {
           await serial(owner, async () => {
             const trash = await readTrash(owner);
             const files = (await manifest(owner, true)).files.filter((file) => file.trashedAt);

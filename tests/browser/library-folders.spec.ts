@@ -29,9 +29,9 @@ test('library folders expand and collapse on click', async ({ page }) => {
     page.getByRole('region', { name: 'Cavalry compositions', exact: true }),
   ).toBeVisible();
   const motion = page.getByRole('region', { name: 'Cavalry compositions', exact: true });
-  await page.locator('.library-root > summary').click();
+  await page.locator('.library-root > summary').filter({ hasText: 'Motion' }).click();
   await expect(motion).not.toBeVisible();
-  await page.locator('.library-root > summary').click();
+  await page.locator('.library-root > summary').filter({ hasText: 'Motion' }).click();
   await expect(motion).toBeVisible();
   await expect(page.getByRole('region', { name: 'Imported media', exact: true })).toHaveCount(0);
   await page.getByLabel('Clear search').click();
@@ -65,12 +65,12 @@ test('composition tabs close without deleting and reopen from the library', asyn
   await expect(page.locator('.library-composition-row')).toHaveCount(2);
 });
 
-test('Batch file names rename on double click and Escape cancels', async ({ page }) => {
+test('Export file names rename on double click and Escape cancels', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openProject(page);
   await page
     .getByRole('navigation', { name: 'Workspace' })
-    .getByRole('button', { name: 'Batch', exact: true })
+    .getByRole('button', { name: 'Export', exact: true })
     .click();
   const name = page
     .getByRole('region', { name: 'Render queue' })
@@ -89,7 +89,7 @@ test('Batch file names rename on double click and Escape cancels', async ({ page
   await expect(page.getByRole('button', { name: 'Close render settings' })).toHaveCount(0);
 });
 
-test('Batch exposes editable fields beneath its row', async ({ page }) => {
+test('Export exposes editable fields beneath its row', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route('**/api/templates', (route) =>
     route.fulfill({
@@ -109,7 +109,7 @@ test('Batch exposes editable fields beneath its row', async ({ page }) => {
   await openProject(page);
   await page
     .getByRole('navigation', { name: 'Workspace' })
-    .getByRole('button', { name: 'Batch', exact: true })
+    .getByRole('button', { name: 'Export', exact: true })
     .click();
   const queue = page.getByRole('region', { name: 'Render queue' });
   await queue.getByLabel('Source 1', { exact: true }).selectOption('title');

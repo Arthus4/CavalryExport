@@ -21,6 +21,7 @@ test('file metadata stays readable for small files and recent dates', () => {
     [3 * 3_600_000, '3 h ago'], // Across midnight still uses elapsed hours.
     [86_399_999, '23 h ago'],
     [86_400_000, 'Yesterday'],
-  ]) assert.equal(updated(now - age, now), label);
+  ])
+    assert.equal(updated(now - age, now), label);
   assert.equal(updated(new Date(2001, 0, 2).getTime(), now), '2 Jan 2001');
 });

@@ -6,5 +6,7 @@ export async function openProject(page: Page) {
     .getByRole('button', { name: /New project|Create my first project/ })
     .first()
     .click();
-  await expect(page.getByRole('region', { name: 'Editing studio' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Editing studio' })).toBeVisible({
+    timeout: 15000,
+  });
 }

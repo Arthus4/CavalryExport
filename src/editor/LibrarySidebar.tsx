@@ -386,39 +386,75 @@ function LibrarySidebar({
             )}
           </section>
         </details>
-        {!renderMode && <details open className="library-root">
-          <summary><span>Effects</span></summary>
-          <section className="library-section" aria-label="Effects">
-            {(['video', 'audio'] as const).map((group) => {
-              const effects = clipEffectPresets.filter((effect) => effect.group === group && (effect.name + ' ' + group).toLowerCase().includes(query));
-              return effects.length > 0 && <details key={group} open className="library-folder">
-                <summary>
-                  <span className="library-disclosure"><I.ChevronUp /></span>
-                  {group === 'video' ? <I.Vid /> : <I.Music />}
-                  <span className="library-folder-name">{group === 'video' ? 'Video' : 'Audio'}</span>
-                  <span className="library-count">{effects.length}</span>
-                </summary>
-                <div>{effects.map((effect) => <button
-                  key={effect.id}
-                  type="button"
-                  className="library-drag-card clip-effect-card"
-                  draggable={!disabled}
-                  disabled={disabled}
-                  title={'Drag onto a ' + group + ' clip; click to apply to the selected clip'}
-                  onDragStart={(event) => {
-                    event.dataTransfer.setData('application/x-cavalry-clip-effect', effect.id);
-                    event.dataTransfer.setData('clip-effect-' + group, '1');
-                    if (['fade-to-black', 'fade-from-black', 'crossfade', 'audio-fade-in', 'audio-fade-out'].includes(effect.id))
-                      event.dataTransfer.setData('clip-effect-transition', '1');
-                    event.dataTransfer.effectAllowed = 'copy';
-                    showDragCard(event);
-                  }}
-                  onClick={() => onApplyClipEffect?.(effect.id)}
-                >{group === 'video' ? <I.Vid /> : <I.Music />}<span>{effect.name}</span></button>)}</div>
-              </details>;
-            })}
-          </section>
-        </details>}
+        {!renderMode && (
+          <details open className="library-root">
+            <summary>
+              <span>Effects</span>
+            </summary>
+            <section className="library-section" aria-label="Effects">
+              {(['video', 'audio'] as const).map((group) => {
+                const effects = clipEffectPresets.filter(
+                  (effect) =>
+                    effect.group === group &&
+                    (effect.name + ' ' + group).toLowerCase().includes(query),
+                );
+                return (
+                  effects.length > 0 && (
+                    <details key={group} open className="library-folder">
+                      <summary>
+                        <span className="library-disclosure">
+                          <I.ChevronUp />
+                        </span>
+                        {group === 'video' ? <I.Vid /> : <I.Music />}
+                        <span className="library-folder-name">
+                          {group === 'video' ? 'Video' : 'Audio'}
+                        </span>
+                        <span className="library-count">{effects.length}</span>
+                      </summary>
+                      <div>
+                        {effects.map((effect) => (
+                          <button
+                            key={effect.id}
+                            type="button"
+                            className="library-drag-card clip-effect-card"
+                            draggable={!disabled}
+                            disabled={disabled}
+                            title={
+                              'Drag onto a ' + group + ' clip; click to apply to the selected clip'
+                            }
+                            onDragStart={(event) => {
+                              event.dataTransfer.setData(
+                                'application/x-cavalry-clip-effect',
+                                effect.id,
+                              );
+                              event.dataTransfer.setData('clip-effect-' + group, '1');
+                              if (
+                                [
+                                  'fade-to-black',
+                                  'fade-from-black',
+                                  'crossfade',
+                                  'audio-fade-in',
+                                  'audio-fade-out',
+                                ].includes(effect.id)
+                              )
+                                event.dataTransfer.setData('clip-effect-transition', '1');
+                              event.dataTransfer.effectAllowed = 'copy';
+                              showDragCard(event);
+                            }}
+                            onClick={() => onApplyClipEffect?.(effect.id)}
+                          >
+                            {group === 'video' ? <I.Vid /> : <I.Music />}
+                            <span>{effect.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </details>
+                  )
+                );
+              })}
+            </section>
+          </details>
+        )}
       </div>
       {cavalryFile && (
         <ImportDialog
