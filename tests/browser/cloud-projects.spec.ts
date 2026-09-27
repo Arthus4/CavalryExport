@@ -35,7 +35,7 @@ test('Cloud media survive reload and offline Hermes changes appear in Studio', a
     status: 'complete',
   });
   await page.getByRole('button', { name: 'New composition', exact: true }).click();
-  await expect(page.locator('.montage-tab-item')).toHaveCount(1);
+  await expect(page.locator('.project-tab-item')).toHaveCount(1);
   await expect(page.locator('[data-block-id]')).toHaveCount(0);
   await page
     .getByRole('navigation', { name: 'Project compositions' })
@@ -49,7 +49,7 @@ test('Cloud media survive reload and offline Hermes changes appear in Studio', a
     )
     .toBe(2);
   await page.reload();
-  await page.locator('.project-card').filter({ hasText: saved.name }).click();
+  await page.locator('.project-row').filter({ hasText: saved.name }).click();
   await expect(
     page
       .getByRole('navigation', { name: 'Project compositions' })
@@ -94,7 +94,7 @@ test('Cloud media survive reload and offline Hermes changes appear in Studio', a
   expect(result.error).toBeUndefined();
   expect(result.result).toBeDefined();
   expect(result.result.isError).not.toBe(true);
-  await expect(page.locator('.montage-tab[aria-pressed=true]')).toHaveText('Edited by Hermes', {
+  await expect(page.locator('.project-tab[aria-pressed=true]')).toHaveText('Edited by Hermes', {
     timeout: 10000,
   });
   await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1);

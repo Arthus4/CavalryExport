@@ -291,7 +291,7 @@
   gap: var(--space-4);
   text-align: center;
 }
-.node-approval-card {
+.desktop-approval-card {
   display: grid;
   gap: var(--space-6);
 }

@@ -676,7 +676,7 @@ export default function Montages({
         .map((p) => (
           <div
             key={p.id}
-            className="montage-tab-item"
+            className="project-tab-item"
             data-active={p.id === active}
             draggable={!busy && !renaming}
             onDragStart={(e) => {
@@ -707,7 +707,7 @@ export default function Montages({
             {renaming?.id === p.id ? (
               <input
                 ref={renameInput}
-                className="montage-tab-name-input"
+                className="project-tab-name-input"
                 style={{ width: renaming.width }}
                 aria-label="Project name"
                 maxLength={80}
@@ -728,7 +728,7 @@ export default function Montages({
               />
             ) : (
               <button
-                className="montage-tab"
+                className="project-tab"
                 aria-pressed={p.id === active}
                 disabled={busy}
                 title={p.name + ' · Double-click to rename'}
@@ -766,7 +766,7 @@ export default function Montages({
               />
             ) : (
               <button
-                className="montage-tab-close"
+                className="project-tab-close"
                 title={'Close ' + p.name}
                 aria-label={'Close ' + p.name}
                 disabled={busy}

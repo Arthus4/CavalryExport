@@ -14,7 +14,7 @@ test('project tabs keep the resized Studio layout', async ({ page }) => {
   await expect(libraryWidth).toHaveAttribute('aria-valuenow', '280');
   await expect(timelineHeight).toHaveAttribute('aria-valuenow', '312');
   await page.getByLabel('New project', { exact: true }).click();
-  await expect(page.locator('.montage-tab-item')).toHaveCount(2);
+  await expect(page.locator('.project-tab-item')).toHaveCount(2);
   await expect(libraryWidth).toHaveAttribute('aria-valuenow', '280');
   await expect(timelineHeight).toHaveAttribute('aria-valuenow', '312');
 });
@@ -28,11 +28,11 @@ test('creating a project from Export keeps Export open', async ({ page }) => {
     .getByRole('navigation', { name: 'Workspace' })
     .getByRole('button', { name: 'Export' })
     .click();
-  const tabCount = await page.locator('.montage-tab-item').count();
+  const tabCount = await page.locator('.project-tab-item').count();
   await page.getByLabel('New project', { exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Export' })).toBeVisible();
-  await expect(page.locator('.montage-tab-item')).toHaveCount(tabCount + 1);
-  await expect(page.locator('.montage-tab[aria-pressed="true"]')).toContainText('Untitled');
+  await expect(page.locator('.project-tab-item')).toHaveCount(tabCount + 1);
+  await expect(page.locator('.project-tab[aria-pressed="true"]')).toContainText('Untitled');
 });
 
 test('project tabs and per-project compositions keep independent timelines and shared media after reloading', async ({
@@ -43,7 +43,7 @@ test('project tabs and per-project compositions keep independent timelines and s
   await openProject(page);
   const compositions = page.getByRole('navigation', { name: 'Project compositions' });
   const rename = async (value: string) => {
-    await page.locator('.montage-tab[aria-pressed="true"]').dblclick();
+    await page.locator('.project-tab[aria-pressed="true"]').dblclick();
     const input = page.getByRole('textbox', {
       name: 'Project name',
       exact: true,
@@ -61,17 +61,17 @@ test('project tabs and per-project compositions keep independent timelines and s
     .setInputFiles({ name: 'image.png', mimeType: 'image/png', buffer: png });
   await page.getByRole('button', { name: 'Add image.png', exact: true }).click();
   await page.getByRole('button', { name: 'New composition', exact: true }).click();
-  await expect(page.locator('.montage-tab-item')).toHaveCount(1);
+  await expect(page.locator('.project-tab-item')).toHaveCount(1);
   await expect(page.locator('[data-block-id]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add image.png', exact: true })).toBeVisible();
   await compositions.getByRole('button', { name: 'Composition 1', exact: true }).click();
   await expect(page.locator('[data-block-id]')).toHaveCount(1);
   await page.getByLabel('New project', { exact: true }).click();
-  await expect(page.locator('.montage-tab-item')).toHaveCount(2);
+  await expect(page.locator('.project-tab-item')).toHaveCount(2);
   await expect(page.locator('[data-block-id]')).toHaveCount(0);
   await rename('Projet B');
   await expect(page.locator('[data-block-id]')).toHaveCount(0);
-  await expect(page.locator('.montage-tab-item')).toHaveCount(2);
+  await expect(page.locator('.project-tab-item')).toHaveCount(2);
   await expect(
     compositions.getByRole('button', { name: 'Composition 2', exact: true }),
   ).toHaveCount(0);
@@ -80,20 +80,20 @@ test('project tabs and per-project compositions keep independent timelines and s
     .getByRole('button', { name: 'Export' })
     .click();
   await expect(page.getByRole('heading', { name: 'Export' })).toBeVisible();
-  await page.locator('.montage-tab').filter({ hasText: 'Projet A' }).click();
+  await page.locator('.project-tab').filter({ hasText: 'Projet A' }).click();
   await expect(page.getByRole('heading', { name: 'Export' })).toBeVisible();
   await expect(page.locator('.batch-page')).toContainText('Projet A');
-  await page.locator('.montage-tab').filter({ hasText: 'Projet B' }).click();
+  await page.locator('.project-tab').filter({ hasText: 'Projet B' }).click();
   await expect(page.locator('.batch-page')).toContainText('Projet B');
   await page
     .getByRole('navigation', { name: 'Workspace' })
     .getByRole('button', { name: 'Studio' })
     .click();
   await expect(page.locator('.studio-workspace')).toBeVisible();
-  await page.locator('.montage-tab').filter({ hasText: 'Projet A' }).click();
+  await page.locator('.project-tab').filter({ hasText: 'Projet A' }).click();
   await expect(page.locator('[data-block-id]')).toHaveCount(1);
   await page.reload();
-  await page.locator('.project-card').filter({ hasText: 'Projet A' }).first().click();
+  await page.locator('.project-row').filter({ hasText: 'Projet A' }).first().click();
   await expect(page.locator('[data-block-id]')).toHaveCount(1);
   await expect(
     compositions.getByRole('button', { name: 'Composition 2', exact: true }),
@@ -124,9 +124,9 @@ test('project tabs and per-project compositions keep independent timelines and s
   ).toHaveCount(0);
   await expect(page.locator('[data-block-id]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add image.png', exact: true })).toBeVisible();
-  await expect(page.locator('.montage-tab-item')).toHaveCount(1);
+  await expect(page.locator('.project-tab-item')).toHaveCount(1);
   await page.reload();
-  await page.locator('.project-card').filter({ hasText: 'Projet A' }).first().click();
+  await page.locator('.project-row').filter({ hasText: 'Projet A' }).first().click();
   await expect(
     compositions.getByRole('button', { name: 'Composition 1', exact: true }),
   ).toHaveCount(0);
@@ -204,13 +204,13 @@ test('Hermes connects automatically and the single add menu shares timeline trac
   await page.screenshot({ path: '.cache/timeline-add-menu.png' });
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
-  const audio = page.locator('.universal-track[data-media-group="audio"]');
+  const audio = page.locator('.timeline-track[data-media-group="audio"]');
   const count = await audio.count();
   await add.click();
   await menu.getByRole('button', { name: 'Add audio track' }).click();
   await expect(audio).toHaveCount(count + 1);
   await expect(add).toBeFocused();
-  await page.locator('.universal-ruler').click({ button: 'right' });
+  await page.locator('.timeline-ruler').click({ button: 'right' });
   await expect(menu.getByRole('button', { name: 'Add video track' })).toBeVisible();
   await page.keyboard.press('Escape');
 });

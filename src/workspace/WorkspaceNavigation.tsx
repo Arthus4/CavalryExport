@@ -111,7 +111,7 @@ export default function WorkspaceNavigation({ children }: { children: ReactNode 
   return (
     <nav
       ref={nav}
-      className="home-navigation"
+      className="workspace-navigation"
       aria-label="Workspace"
       onClickCapture={(event) => {
         const button = (event.target as Element).closest<HTMLButtonElement>('button');
@@ -153,8 +153,8 @@ export default function WorkspaceNavigation({ children }: { children: ReactNode 
         };
       }}
     >
-      <div className="home-navigation-track">
-        <span ref={indicator} className="home-navigation-indicator" aria-hidden="true" />
+      <div className="workspace-navigation-track">
+        <span ref={indicator} className="workspace-navigation-indicator" aria-hidden="true" />
         {children}
       </div>
     </nav>

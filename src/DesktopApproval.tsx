@@ -104,11 +104,11 @@ export function DesktopApproval({
     }
   }
   return (
-    <main className="login-page node-approval-page">
+    <main className="login-page desktop-approval-page">
       <header className="login-wordmark">
         <Brand />
       </header>
-      <section className="login-card node-approval-card" aria-labelledby="approval-title">
+      <section className="login-card desktop-approval-card" aria-labelledby="approval-title">
         <div className="approval-app">
           <span className="approval-app-icon">
             <I.Monitor />

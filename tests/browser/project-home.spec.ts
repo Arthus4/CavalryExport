@@ -55,7 +55,7 @@ test('home keeps project navigation, search and checkbox selection coherent', as
   await expect(page.getByRole('heading', { name: 'Start creating' })).toBeVisible();
   const navigation = page.getByRole('navigation', { name: 'Workspace' });
   await expect(navigation.getByRole('button')).toHaveText(['', 'Files', 'Studio', 'Export']);
-  const rows = page.locator('.project-card');
+  const rows = page.locator('.project-row');
   await expect(rows).toHaveCount(3);
 
   const search = page.getByRole('searchbox', { name: 'Search projects' });
@@ -75,7 +75,7 @@ test('home keeps project navigation, search and checkbox selection coherent', as
   await navigation.getByRole('button', { name: 'Home' }).click();
   await page.setViewportSize({ width: 375, height: 812 });
   expect(
-    await page.locator('.projects-home').evaluate((el) => el.scrollWidth <= el.clientWidth),
+    await page.locator('.workspace-home').evaluate((el) => el.scrollWidth <= el.clientWidth),
   ).toBe(true);
   await page.setViewportSize({ width: 1200, height: 760 });
   await page.getByRole('button', { name: 'Open Studio launch' }).click();
@@ -107,6 +107,23 @@ test('recent files use checkbox actions and can be restored from Trash', async (
   page.once('dialog', (dialog) => dialog.accept());
   await actions.getByRole('button', { name: 'Move 1 to Trash' }).click();
   await expect(recent.getByRole('row', { name: /media.png/ })).toHaveCount(0);
-  await page.locator('.editor-topbar').getByRole('button', { name: 'Trash' }).click();
-  await expect(page.getByRole('button', { name: 'Restore' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Workspace' })
+    .getByRole('button', { name: 'Files' })
+    .click();
+  await expect(page.locator('.workspace-header').getByRole('button', { name: 'Trash' })).toHaveCount(
+    0,
+  );
+  await page
+    .getByRole('region', { name: 'Cloud files' })
+    .getByRole('button', { name: 'Trash' })
+    .click();
+  const trash = page.getByRole('region', { name: 'Trash' });
+  await expect(trash.getByRole('row', { name: /media.png/ })).toBeVisible();
+  await trash.getByRole('checkbox', { name: 'Select media.png' }).check();
+  await expect(trash.getByRole('group', { name: 'Trash actions' })).toContainText('1 selected');
+  await trash.getByRole('button', { name: 'Restore selected' }).click();
+  await expect(trash.getByText('Trash is empty')).toBeVisible();
+  await trash.getByRole('button', { name: 'Back to All files' }).click();
+  await expect(page.getByRole('heading', { name: 'Files', exact: true })).toBeVisible();
 });

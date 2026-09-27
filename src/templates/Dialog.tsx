@@ -22,7 +22,7 @@ export default function Dialog({
   }, []);
   return (
     <dialog
-      className="template-dialog"
+      className="ui-dialog"
       ref={ref}
       aria-labelledby={titleId}
       aria-busy={busy}

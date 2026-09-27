@@ -13,7 +13,7 @@
 .desktop-home > * {
   flex-shrink: 0;
 }
-.desktop-home > .home-connection {
+.desktop-home > .desktop-sync {
   min-width: 0;
   margin: 0;
   padding: var(--space-4);

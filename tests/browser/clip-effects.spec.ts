@@ -21,7 +21,7 @@ test('media adjustments and timeline fades survive reopening', async ({ page }) 
   await expect(clip.locator('.timeline-fade-in')).toBeAttached();
 
   await page.getByLabel('New project', { exact: true }).click();
-  await page.locator('.montage-tab').first().click();
+  await page.locator('.project-tab').first().click();
   await expect(clip.locator('.timeline-fade-in')).toBeAttached();
   await clip.click();
   await expect(page.getByLabel('Saturation', { exact: true })).toHaveValue('0.5');
@@ -31,8 +31,8 @@ test('media adjustments and timeline fades survive reopening', async ({ page }) 
     'aria-valuenow',
     '280',
   );
-  await page.locator('.montage-tab').last().click();
-  await page.locator('.montage-tab').first().click();
+  await page.locator('.project-tab').last().click();
+  await page.locator('.project-tab').first().click();
   await clip.click();
   await expect(page.getByRole('separator', { name: 'Properties width' })).toHaveAttribute(
     'aria-valuenow',

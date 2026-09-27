@@ -111,12 +111,12 @@ export default function CloudDesktopHome({
           Assistants
         </button>
       </div>
-      <section className="home-connection" aria-label="Cloud synchronization">
-        <div className="home-connection-title">
+      <section className="desktop-sync" aria-label="Cloud synchronization">
+        <div className="desktop-sync-title">
           <h2 role="status">{state ? labels[state.status] : 'Connecting…'}</h2>
           <IconButton
             label="Refresh synchronization"
-            className="home-connection-refresh"
+            className="desktop-sync-refresh"
             disabled={busy}
             onClick={() => void action('refresh-sync')}
           >
@@ -134,7 +134,7 @@ export default function CloudDesktopHome({
         )}
         {state?.status === 'synced' && <p>{state.files} files · Available offline</p>}
         {state?.error && <p role="alert">{state.error}</p>}
-        <div className="home-connection-actions">
+        <div className="desktop-sync-actions">
           <button disabled={busy || !state} onClick={() => void action('open-folder')}>
             <I.Folder />
             Open folder
@@ -155,7 +155,7 @@ export default function CloudDesktopHome({
             </div>
             <section className="settings-help">
               <h3>Synchronized folder</h3>
-              <p className="home-folder">
+              <p className="desktop-sync-folder">
                 <strong>{state?.folder || 'Loading…'}</strong>
               </p>
               <button disabled={busy || !state} onClick={() => void action('choose-folder')}>

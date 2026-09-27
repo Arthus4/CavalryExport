@@ -325,7 +325,7 @@
   font-size: var(--text-label);
 }
 /* Native dialog provides the focus trap, Escape event and focus restoration. */
-.template-dialog {
+.ui-dialog {
   color: var(--color-text);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -339,39 +339,39 @@
   box-shadow: var(--shadow-dialog);
   font: var(--text-body)/var(--leading-normal) var(--font-sans);
 }
-.template-dialog::backdrop {
+.ui-dialog::backdrop {
   background: var(--color-overlay);
 }
-.template-dialog > header {
+.ui-dialog > header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
   margin-bottom: var(--space-6);
 }
-.template-dialog h2 {
+.ui-dialog h2 {
   margin: 0;
   font-size: var(--text-section);
   font-weight: 600;
 }
-.template-dialog p {
+.ui-dialog p {
   margin: var(--space-4) 0;
 }
-.template-dialog .primary {
+.ui-dialog .primary {
   width: 100%;
 }
-.template-dialog textarea {
+.ui-dialog textarea {
   width: 100%;
 }
-.template-dialog .hint {
+.ui-dialog .hint {
   color: var(--color-text-muted);
   font-size: var(--text-label);
 }
-.template-dialog [role='alert'] {
+.ui-dialog [role='alert'] {
   color: var(--color-danger);
 }
-.template-dialog:has(.import-layout),
-.template-dialog:has(.export-layout) {
+.ui-dialog:has(.import-layout),
+.ui-dialog:has(.export-layout) {
   max-width: 640px;
 }
 .settings-controls {
@@ -450,7 +450,7 @@
   .ui-header {
     flex-wrap: wrap;
   }
-  .template-dialog {
+  .ui-dialog {
     --control-ui: var(--control-touch);
     --text-field: var(--text-input);
     padding: var(--space-4);

@@ -2,5 +2,5 @@
 https://beta-player.scenegroup.co/cavalry-web-player.zip
 Downloaded 2026-09-08. Included version.json identifies build 2.6.0, 2026-02-04.
 Cavalry / Scene Group Limited retains its rights. No new license is asserted for these upstream files.
-examples/Text Editing.cv and tests/fixtures/text-animation.cv originate from the official Text Editing demo; the test scene has a shorter playback range.
+tests/fixtures/text-animation.cv originates from the official Text Editing demo; the test scene has a shorter playback range.
 FFmpeg is supplied by ffmpeg-static; see that package's included license files for its binary license.

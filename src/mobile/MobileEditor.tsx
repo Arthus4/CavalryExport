@@ -239,7 +239,7 @@ export default function MobileEditor(p: Props) {
           </div>
         )}
         <div
-          className="desktop-live mobile-stage"
+          className="preview-viewport mobile-stage"
           onPointerDown={touchDown}
           onPointerMove={touchMove}
           onPointerUp={(e) => touches.current.delete(e.pointerId)}
@@ -435,7 +435,7 @@ export default function MobileEditor(p: Props) {
             />
             <PlayerOptions time={p.time} duration={p.totalDuration} onSeek={p.onSeek} />
             <button
-              className="add-sequence"
+              className="clip-add"
               aria-label="Add a clip"
               onClick={() => setAdding(true)}
             >

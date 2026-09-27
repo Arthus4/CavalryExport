@@ -60,7 +60,7 @@ export default function ClientBackgrounds({ clientEmail }: { clientEmail?: strin
     }
   }
   return (
-    <section className="bots-panel">
+    <section className="admin-panel">
       <h3>Internal backgrounds</h3>
       <p>
         Production videos stored per client. Only administrators can list or download these files;

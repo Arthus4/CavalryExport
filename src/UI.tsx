@@ -122,7 +122,7 @@ export function SelectionActions({
 }) {
   return (
     <div
-      className="file-selection-bar"
+      className="selection-toolbar"
       role="group"
       aria-label={label}
       data-hidden={inactive || undefined}

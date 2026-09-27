@@ -118,22 +118,22 @@
     flex-basis: 100%;
   }
 }
-.bots-panel {
+.admin-panel {
   display: grid;
   gap: var(--space-5);
 }
-.bots-panel > h3 {
+.admin-panel > h3 {
   margin: 0;
   font-size: var(--text-input);
   font-weight: 600;
 }
-.bots-panel > p {
+.admin-panel > p {
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-label);
   line-height: var(--leading-relaxed);
 }
-.bots-panel textarea {
+.admin-panel textarea {
   width: 100%;
   margin: var(--space-3) 0;
 }
@@ -460,20 +460,20 @@
 .admin-shell .admin-link input {
   min-width: 0;
 }
-.admin-shell .bots-panel > .admin-invite {
+.admin-shell .admin-panel > .admin-invite {
   padding: var(--space-6);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
 }
-.admin-shell .bots-panel label {
+.admin-shell .admin-panel label {
   min-width: 0;
   font-size: var(--text-small);
 }
-.admin-shell .bots-panel > .admin-invite {
+.admin-shell .admin-panel > .admin-invite {
   flex-wrap: wrap;
 }
-.admin-shell .bots-panel > .admin-invite label {
+.admin-shell .admin-panel > .admin-invite label {
   min-width: 160px;
 }
 @media (max-width: 767px) {
@@ -524,7 +524,7 @@
   .admin-header-actions {
     width: 100%;
   }
-  .admin-shell .bots-panel > .admin-invite {
+  .admin-shell .admin-panel > .admin-invite {
     padding: var(--space-4);
   }
   .admin-shell .admin-filters {
@@ -539,14 +539,14 @@
   }
 }
 
-.account-shell > .editor-topbar {
+.account-shell > .workspace-header {
   border-bottom: 0;
 }
-.bots-panel .settings-heading-actions {
+.admin-panel .settings-heading-actions {
   align-items: center;
   flex-wrap: wrap;
 }
-.bots-panel .settings-heading-actions h3 {
+.admin-panel .settings-heading-actions h3 {
   margin: 0;
   font-size: var(--text-body);
 }

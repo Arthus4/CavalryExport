@@ -8,7 +8,7 @@ test('timeline height can grow and reset', async ({ page }) => {
   await handle.focus();
   await handle.press('ArrowUp');
   await expect(handle).toHaveAttribute('aria-valuenow', String(initial + 24));
-  await expect(page.locator('.desktop-timeline-panel')).toHaveCSS('height', initial + 24 + 'px');
+  await expect(page.locator('.timeline-panel')).toHaveCSS('height', initial + 24 + 'px');
   await handle.dblclick();
   await expect(handle).toHaveAttribute('aria-valuenow', '0');
   await handle.dblclick();

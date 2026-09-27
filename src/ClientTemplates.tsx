@@ -34,7 +34,7 @@ export default function ClientTemplates({ clientEmail }: { clientEmail?: string 
     void load();
   }, []);
   return (
-    <section className="bots-panel">
+    <section className="admin-panel">
       <h3>Templates</h3>
       <p>
         Upload a Cavalry file and its assets to replace this client’s library. Other clients keep

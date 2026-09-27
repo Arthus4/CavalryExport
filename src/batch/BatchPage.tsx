@@ -852,7 +852,7 @@ export default function BatchPage({
             )}
             {selected.length > 0 && (
               <div className="batch-selection-heading">
-                <div className="file-selection-bar" role="group" aria-label="Render actions">
+                <div className="selection-toolbar" role="group" aria-label="Render actions">
                   <>
                     <IconButton
                       label="Clear render selection"
@@ -872,11 +872,11 @@ export default function BatchPage({
                       <I.Trash />
                     </IconButton>
                   </>
-                  <span className="file-selection-meta">{fileCount} / 50 files</span>
+                  <span className="selection-summary">{fileCount} / 50 files</span>
                 </div>
               </div>
             )}
-            <div className="file-list-frame" data-selecting={selected.length > 0 || undefined}>
+            <div className="list-container" data-selecting={selected.length > 0 || undefined}>
               <div
                 className="batch-table-scroll"
                 ref={listRef}

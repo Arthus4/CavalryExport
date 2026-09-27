@@ -1612,7 +1612,7 @@ export default function Editor({
           </DockPanel>
 
           <div className="studio-center-panel" data-batch={batch?.active || undefined}>
-            <AnimatedSelection className="desktop-format-bar" label="Project format">
+            <AnimatedSelection className="project-format-bar" label="Project format">
               {(['landscape', 'portrait', 'square'] as Resolution[]).map((r) => (
                 <button
                   key={r}
@@ -1638,7 +1638,7 @@ export default function Editor({
             </AnimatedSelection>
             {libraryPreview || mediaView || !previewComp || previewComp.imported ? (
               <div
-                className="desktop-live viewport-drop-host"
+                className="preview-viewport viewport-drop-host"
                 ref={previewRef}
                 onWheel={handlePreviewWheel}
                 onMouseDown={handlePreviewMouseDown}
@@ -2112,7 +2112,7 @@ export default function Editor({
                     ))}
                 </div>
                 <IconButton
-                  className="new-composition"
+                  className="composition-create"
                   label="New composition"
                   disabled={workspace.busy}
                   onClick={workspace.createComposition}
@@ -2123,7 +2123,7 @@ export default function Editor({
 
               {/* Timeline */}
               <div
-                className="desktop-timeline-panel"
+                className="timeline-panel"
                 inert={timelineHeight === 0}
                 style={{ height: timelineHeight }}
               >

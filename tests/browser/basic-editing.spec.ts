@@ -11,7 +11,7 @@ test('split a media and duplicate it at the end of its lane', async ({ page }) =
     ),
   });
   await page.getByRole('button', { name: 'Add image.svg', exact: true }).click();
-  await page.locator('.universal-ruler-scale').click({ position: { x: 20, y: 10 } });
+  await page.locator('.timeline-ruler-scale').click({ position: { x: 20, y: 10 } });
   await page.getByRole('button', { name: 'Split media', exact: true }).click();
   await expect(page.locator('[data-block-id]')).toHaveCount(2);
   await page.getByRole('button', { name: 'Duplicate selection', exact: true }).click();

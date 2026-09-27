@@ -107,7 +107,7 @@ export default function BotsPanel({
     }
   }
   return (
-    <section className="bots-panel">
+    <section className="admin-panel">
       <div className="settings-section-heading settings-heading-actions">
         <div>
           <h3>{hermes ? 'Hermes' : 'Assistant connections'}</h3>

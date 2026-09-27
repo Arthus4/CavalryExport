@@ -103,7 +103,7 @@ test('render rows add, edit independently and submit mixed sources', async ({ pa
   await page.setViewportSize({ width: 2200, height: 750 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?app=1');
-  const homeWidth = (await page.locator('.home-project-table').boundingBox())!.width;
+  const homeWidth = (await page.locator('.project-list-table').boundingBox())!.width;
   await page.getByRole('button', { name: 'Open Brand campaign' }).click();
   const studioLibraryBackground = await page
     .locator('.studio-dock-content')
@@ -180,8 +180,8 @@ test('render rows add, edit independently and submit mixed sources', async ({ pa
       }
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);
-      const nav = document.querySelector('.workspace-studio .home-navigation')!;
-      const marker = nav.querySelector<HTMLElement>('.home-navigation-indicator')!;
+      const nav = document.querySelector('.workspace-studio .workspace-navigation')!;
+      const marker = nav.querySelector<HTMLElement>('.workspace-navigation-indicator')!;
       const motion = marker
         .getAnimations()
         .find((animation) =>
@@ -204,13 +204,13 @@ test('render rows add, edit independently and submit mixed sources', async ({ pa
   ).toBe(true);
   await expect(page.locator('.workspace-studio')).toHaveCSS('animation-name', 'none');
   await expect(page.getByText('Opening studio…', { exact: true })).toHaveCount(0);
-  await expect(page.locator('.desktop-format-bar > button')).toHaveText(['16:9', '9:16', '1:1']);
+  await expect(page.locator('.project-format-bar > button')).toHaveText(['16:9', '9:16', '1:1']);
   await page.getByRole('button', { name: 'Landscape 16:9', exact: true }).hover();
   await page.getByRole('button', { name: 'Portrait 9:16', exact: true }).hover();
   await expect
     .poll(() =>
       page
-        .locator('.desktop-format-bar .selection-hover')
+        .locator('.project-format-bar .selection-hover')
         .evaluate((marker) => Math.round(marker.getBoundingClientRect().x)),
     )
     .toBe(
@@ -218,7 +218,7 @@ test('render rows add, edit independently and submit mixed sources', async ({ pa
         (await page.getByRole('button', { name: 'Portrait 9:16', exact: true }).boundingBox())!.x,
       ),
     );
-  await expect(page.locator('.desktop-format-bar .selection-hover')).toHaveCSS('opacity', '1');
+  await expect(page.locator('.project-format-bar .selection-hover')).toHaveCSS('opacity', '1');
   const studioMotion = await page
     .getByRole('button', { name: 'Portrait 9:16', exact: true })
     .evaluate(async (button) => {
@@ -250,7 +250,7 @@ test('render rows add, edit independently and submit mixed sources', async ({ pa
   await expect
     .poll(() =>
       page
-        .locator('.home-navigation-indicator:visible')
+        .locator('.workspace-navigation-indicator:visible')
         .evaluate(
           (marker) =>
             marker.getAnimations().filter((animation) => animation.playState === 'running').length,
@@ -260,7 +260,7 @@ test('render rows add, edit independently and submit mixed sources', async ({ pa
   await expect
     .poll(async () => {
       const nav = page.getByRole('navigation', { name: 'Workspace' });
-      const marker = await nav.locator('.home-navigation-indicator').boundingBox();
+      const marker = await nav.locator('.workspace-navigation-indicator').boundingBox();
       const button = await nav.getByRole('button', { name: 'Export' }).boundingBox();
       return Math.abs(Math.round((marker?.x ?? 0) - (button?.x ?? 0)));
     })
@@ -276,10 +276,10 @@ test('render rows add, edit independently and submit mixed sources', async ({ pa
         const start = performance.now();
         while (performance.now() - start < 400) {
           await new Promise(requestAnimationFrame);
-          const nav = [...document.querySelectorAll('.home-navigation')].find(
+          const nav = [...document.querySelectorAll('.workspace-navigation')].find(
             (node) => node.getClientRects().length && !node.closest('[hidden]'),
           )!;
-          const marker = nav.querySelector('.home-navigation-indicator')!;
+          const marker = nav.querySelector('.workspace-navigation-indicator')!;
           frames.push({
             x: marker.getBoundingClientRect().x,
             color: getComputedStyle(nav.querySelector('button[aria-current="page"]')!).color,

@@ -114,7 +114,7 @@
   justify-content: flex-end;
   margin-bottom: var(--space-2);
 }
-.batch-selection-heading > .file-selection-bar {
+.batch-selection-heading > .selection-toolbar {
   width: max-content;
 }
 .batch-render-table th {

@@ -130,7 +130,7 @@ test('Export keeps the Studio panels and hides the player and timeline', async (
   await expect(page.getByRole('region', { name: 'Render queue' })).toBeVisible();
   await expect(page.locator('.studio-timeline-card')).toBeHidden();
   await expect(page.locator('.studio-center-panel > .viewport-drop-host')).toBeHidden();
-  await expect(page.locator('.desktop-format-bar')).toBeHidden();
+  await expect(page.locator('.project-format-bar')).toBeHidden();
   expect(
     await library!.evaluate((node) => node === document.querySelector('.library-sidebar')),
   ).toBe(true);

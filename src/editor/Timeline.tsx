@@ -535,7 +535,7 @@ export default function Timeline({
   return (
     <div
       ref={root}
-      className="universal-timeline"
+      className="timeline"
       onContextMenu={(e) => {
         if ((e.target as Element).closest('.timeline-context-menu')) return;
         e.preventDefault();
@@ -586,9 +586,9 @@ export default function Timeline({
           </>
         )}
       </div>
-      <div className="universal-ruler">
-        <div className="universal-track-label" aria-hidden="true" />
-        <div className="universal-ruler-scale" onMouseDown={scrub}>
+      <div className="timeline-ruler">
+        <div className="timeline-track-label" aria-hidden="true" />
+        <div className="timeline-ruler-scale" onMouseDown={scrub}>
           {Array.from({ length: tickCount }, (_, i) => (firstTick + i) * step).map((t) => (
             <span key={t} style={{ left: t * pxPerSec - scrollLeft }}>
               {t}s
@@ -599,13 +599,13 @@ export default function Timeline({
       </div>
       <div
         ref={scrollRef}
-        className="universal-track-scroll"
+        className="timeline-track-scroll"
         data-panning={panning || undefined}
         onPointerDown={(e) => {
           if (
             e.button !== 0 ||
             !(e.target instanceof Element) ||
-            !e.target.classList.contains('universal-track-content')
+            !e.target.classList.contains('timeline-track-content')
           )
             return;
           const el = e.currentTarget;
@@ -642,7 +642,7 @@ export default function Timeline({
         }}
         onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
       >
-        <div className="universal-tracks" style={{ minWidth: end * pxPerSec + 160 }}>
+        <div className="timeline-tracks" style={{ minWidth: end * pxPerSec + 160 }}>
           {(['video', 'audio'] as const).map((group) => (
             <Fragment key={group}>
               {Array.from({ length: countFor(group) }, (_, index) => {
@@ -665,20 +665,20 @@ export default function Timeline({
                 });
                 return (
                   <div
-                    className="universal-track"
+                    className="timeline-track"
                     key={group + lane}
                     data-media-group={group}
                     data-lane={lane}
                     data-active={lane === activeLane && group === highlightedGroup}
                   >
-                    <div className="universal-track-label" onClick={() => selectTrack(group, lane)}>
+                    <div className="timeline-track-label" onClick={() => selectTrack(group, lane)}>
                       <span className="track-type-badge" aria-hidden="true">
                         {group === 'audio' ? <I.Music /> : <I.Track />}
                       </span>
                       <TrackName name={name} onRename={(name) => onRenameTrack(lane, name)} />
                     </div>
                     <div
-                      className="universal-track-content"
+                      className="timeline-track-content"
                       data-drop-lane={lane}
                       data-drop-track={group === 'audio' ? 'audio' : 'video'}
                       data-drop-hover={hover === group + lane || undefined}
@@ -965,7 +965,7 @@ export default function Timeline({
               })}
             </Fragment>
           ))}
-          <div className="universal-playhead" style={{ left: 100 + currentTime * pxPerSec }} />
+          <div className="timeline-playhead" style={{ left: 100 + currentTime * pxPerSec }} />
         </div>
       </div>
     </div>

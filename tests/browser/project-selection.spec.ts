@@ -27,9 +27,9 @@ test('projects open by row and select only by checkbox', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 760 });
   await page.goto('/?app=1');
 
-  const table = page.locator('.home-project-table');
+  const table = page.locator('.project-list-table');
   const actions = page.getByRole('group', { name: 'Project actions' });
-  await expect(table.locator('.project-card')).toHaveCount(3);
+  await expect(table.locator('.project-row')).toHaveCount(3);
   await expect(actions).toHaveCount(0);
   await table.getByRole('button', { name: 'Open Alpha' }).hover();
   await table.getByRole('checkbox', { name: 'Select Alpha' }).check();
@@ -55,5 +55,5 @@ test('projects open by row and select only by checkbox', async ({ page }) => {
     .getByRole('button', { name: 'View all' })
     .click();
   await expect(page.getByRole('heading', { name: 'All projects' })).toBeVisible();
-  await expect(table.locator('.project-card')).toHaveCount(3);
+  await expect(table.locator('.project-row')).toHaveCount(3);
 });

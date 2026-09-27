@@ -6,7 +6,7 @@ test('timeline keeps all tracks visible and wheel zooms without scrolling the pa
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openProject(page);
-  const panel = page.locator('.desktop-timeline-panel');
+  const panel = page.locator('.timeline-panel');
   const audio = panel.locator('[data-drop-track="audio"]').last();
   const bounds = await panel.boundingBox(),
     track = await audio.boundingBox();
@@ -15,7 +15,7 @@ test('timeline keeps all tracks visible and wheel zooms without scrolling the pa
   const video = panel.locator('[data-drop-track="video"]').first();
   const tickSpacing = () =>
     page
-      .locator('.universal-ruler-scale span')
+      .locator('.timeline-ruler-scale span')
       .evaluateAll(
         (ticks) => ticks[1].getBoundingClientRect().left - ticks[0].getBoundingClientRect().left,
       );

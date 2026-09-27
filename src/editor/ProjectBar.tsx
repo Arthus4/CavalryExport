@@ -22,18 +22,18 @@ export function WorkspaceTopbar({
   onImport?: () => void;
 }) {
   return (
-    <AppHeader className="editor-topbar">
+    <AppHeader className="workspace-header">
       {navigation ? (
         navigation(tabs)
       ) : (
         <>
-          <button className="projects-back" aria-label="Home" title="Home" onClick={onHome}>
+          <button className="workspace-home-button" aria-label="Home" title="Home" onClick={onHome}>
             <Brand markOnly />
           </button>
           <div className="project-navigation">{title}</div>
         </>
       )}
-      <div className="editor-top-actions">
+      <div className="workspace-header-actions">
         {trash}
         <SettingsMenu onImport={onImport} />
         {children}
@@ -60,7 +60,7 @@ export default function ProjectBar({
   return (
     <>
       <button
-        className="projects-back"
+        className="workspace-home-button"
         title="Home"
         aria-label="Home"
         disabled={busy}
@@ -70,11 +70,11 @@ export default function ProjectBar({
       </button>
       {workspaceTabs}
       <div className="project-navigation">
-        <div ref={tabsRef} className="montage-tabs" role="group" aria-label="Open projects">
+        <div ref={tabsRef} className="project-tabs" role="group" aria-label="Open projects">
           {children}
         </div>
         <button
-          className="new-montage"
+          className="project-create"
           title="New project"
           aria-label="New project"
           disabled={busy}

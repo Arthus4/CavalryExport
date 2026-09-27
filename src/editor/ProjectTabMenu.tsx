@@ -23,7 +23,7 @@ export default function ProjectTabMenu({
   return (
     <>
       <button
-        className="montage-tab-menu-trigger"
+        className="project-tab-menu-trigger"
         title="Project options"
         aria-label={'Options for ' + name}
         popoverTarget={panelId}

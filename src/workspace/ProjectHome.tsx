@@ -55,7 +55,7 @@ export default function ProjectHome({
   const selectProject = (id: string) =>
     setSelectedIds((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]));
   return (
-    <main className="projects-home">
+    <main className="workspace-home">
       {shortcutsOpen && (
         <Dialog title="Project shortcuts" onClose={() => setShortcutsOpen(false)}>
           <dl className="project-shortcuts">
@@ -108,7 +108,7 @@ export default function ProjectHome({
         }
       />
       {view !== 'files' && (
-        <div key={view} className="ui-page home-content">
+        <div key={view} className="ui-page workspace-content">
           {view === 'trash' ? (
             <ProjectTrash onRestored={onRestored} onBack={() => onViewChange('files')} />
           ) : (
@@ -125,54 +125,54 @@ export default function ProjectHome({
                 }
               ></PageHeading>
               {view === 'home' && (
-                <section className="home-start" aria-label="Workspace shortcuts">
+                <section className="workspace-shortcuts" aria-label="Workspace shortcuts">
                   <button
-                    className="home-resume home-studio-card"
+                    className="shortcut-card shortcut-card-primary"
                     disabled={busy}
                     onClick={onCreate}
                     aria-label="Open Studio"
                   >
-                    <span className="home-resume-icon" aria-hidden="true">
+                    <span className="shortcut-card-icon" aria-hidden="true">
                       <I.Plus />
                     </span>
-                    <span className="home-resume-copy">
+                    <span className="shortcut-card-content">
                       <strong>Studio</strong>
                       <small>Start a new project</small>
                     </span>
                   </button>
                   <button
-                    className="home-resume"
+                    className="shortcut-card"
                     disabled={busy || !onBatch}
                     onClick={onBatch}
                     aria-label="Open Export"
                   >
-                    <span className="home-resume-icon">
+                    <span className="shortcut-card-icon">
                       <I.Copy />
                     </span>
-                    <span className="home-resume-copy">
+                    <span className="shortcut-card-content">
                       <strong>Export</strong>
                       <small>Render and batches</small>
                     </span>
                   </button>
                   <CloudFiles onOpen={() => onViewChange('files')} />
-                  <button className="home-resume" onClick={() => setDownloadOpen(true)}>
-                    <span className="home-resume-icon" aria-hidden="true">
+                  <button className="shortcut-card" onClick={() => setDownloadOpen(true)}>
+                    <span className="shortcut-card-icon" aria-hidden="true">
                       <I.Monitor />
                     </span>
-                    <span className="home-resume-copy">
+                    <span className="shortcut-card-content">
                       <strong>Desktop App</strong>
                       <small>Local Sync</small>
                     </span>
-                    <span className="home-resume-action" aria-hidden="true">
+                    <span className="shortcut-card-action" aria-hidden="true">
                       <I.Download />
                     </span>
                   </button>
                 </section>
               )}
               <section aria-label="Projects">
-                <div className="home-projects-heading">
+                <div className="workspace-section-heading">
                   <h2>{view === 'projects' ? 'All projects' : 'Last projects'}</h2>
-                  <div className="home-projects-actions">
+                  <div className="project-list-actions">
                     <SelectionActions
                       count={selected.length}
                       disabled={busy}
@@ -185,7 +185,7 @@ export default function ProjectHome({
                     />
                     {view === 'home' && (
                       <div
-                        className="home-filters"
+                        className="project-list-filters"
                         data-hidden={!!selected.length || undefined}
                         aria-hidden={!!selected.length}
                       >
@@ -199,7 +199,7 @@ export default function ProjectHome({
                             setSelectedIds([]);
                           }}
                         />
-                        <button className="home-view-all" onClick={() => onViewChange('projects')}>
+                        <button className="workspace-view-all" onClick={() => onViewChange('projects')}>
                           View all
                         </button>
                       </div>
@@ -208,7 +208,7 @@ export default function ProjectHome({
                 </div>
                 {visible.length > 0 ? (
                   <div
-                    className="home-project-list-shell"
+                    className="project-list-container"
                     onKeyDown={(event) => {
                       if (
                         busy ||
@@ -230,7 +230,7 @@ export default function ProjectHome({
                       } else if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) {
                         const buttons = [
                           ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
-                            '.project-card',
+                            '.project-row',
                           ),
                         ];
                         const index = buttons.indexOf(event.target as HTMLButtonElement);
@@ -253,12 +253,12 @@ export default function ProjectHome({
                     }}
                   >
                     <div
-                      className="home-project-table"
+                      className="project-list-table"
                       data-selecting={selected.length > 0 || undefined}
                     >
-                      <div className="home-project-columns">
-                        <span className="home-project-actions-heading">
-                          <label className="home-project-select-all">
+                      <div className="project-list-header">
+                        <span className="project-selection-heading">
+                          <label className="project-select-all">
                             <input
                               type="checkbox"
                               aria-label="Select all visible projects"
@@ -283,7 +283,7 @@ export default function ProjectHome({
                         <span>Duration</span>
                         <span>Last edited</span>
                       </div>
-                      <ul className="home-project-list">
+                      <ul className="project-list">
                         {displayed.map((p) => {
                           const blocks = [
                               ...p.motionBlocks,
@@ -297,20 +297,20 @@ export default function ProjectHome({
                           return (
                             <li key={p.id} data-selected={selectedIds.includes(p.id) || undefined}>
                               <button
-                                className="project-card"
+                                className="project-row"
                                 disabled={busy}
                                 onClick={() => onOpen(p.id)}
                                 aria-label={'Open ' + p.name}
                               >
-                                <span className="home-project-name">
-                                  <span className="home-project-icon" aria-hidden="true">
+                                <span className="project-name">
+                                  <span className="project-icon" aria-hidden="true">
                                     <I.Project />
                                   </span>
                                   <span>
                                     <strong title={p.name}>{p.name}</strong>
                                   </span>
                                 </span>
-                                <span className="home-project-duration" title="Duration">
+                                <span className="project-duration" title="Duration">
                                   {Math.floor(duration / 60)}:
                                   {String(duration % 60).padStart(2, '0')}
                                 </span>
@@ -321,7 +321,7 @@ export default function ProjectHome({
                                   {updated(p.updatedAt)}
                                 </time>
                               </button>
-                              <label className="home-project-select">
+                              <label className="project-select">
                                 <input
                                   type="checkbox"
                                   aria-label={'Select ' + p.name}
@@ -347,7 +347,7 @@ export default function ProjectHome({
                   </div>
                 ) : (
                   <EmptyState
-                    className="home-empty"
+                    className="project-list-empty"
                     icon={<I.Vid />}
                     title={query.trim() ? 'No matching projects' : 'Create your first project'}
                     description={
@@ -367,7 +367,7 @@ export default function ProjectHome({
           )}
         </div>
       )}
-      <div className="ui-page home-content" hidden={view !== 'files'}>
+      <div className="ui-page workspace-content" hidden={view !== 'files'}>
         <PageHeading title="Files" description="Projects, folders and media in one place." />
         <CloudBrowser
           embedded

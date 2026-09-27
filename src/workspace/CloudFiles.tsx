@@ -83,7 +83,7 @@ export function ListExpandFooter({
   onToggle: () => void;
 }) {
   return (
-    <div className="file-list-footer">
+    <div className="list-footer">
       <button
         aria-label={expanded ? 'Show less' : 'Show more'}
         title={expanded ? 'Show less' : 'Show more'}
@@ -98,11 +98,11 @@ export function ListExpandFooter({
 
 export default function CloudFiles({ onOpen }: { onOpen: () => void }) {
   return (
-    <button className="home-resume" onClick={onOpen} aria-label="Open Cloud">
-      <span className="home-resume-icon" aria-hidden="true">
+    <button className="shortcut-card" onClick={onOpen} aria-label="Open Cloud">
+      <span className="shortcut-card-icon" aria-hidden="true">
         <I.Folder />
       </span>
-      <span className="home-resume-copy">
+      <span className="shortcut-card-content">
         <strong>Files</strong>
         <small>Manage your files</small>
       </span>
@@ -114,10 +114,12 @@ export function CloudBrowser({
   onClose = () => {},
   embedded = false,
   onTrashProjects,
+  onOpenTrash,
 }: {
   onClose?: () => void;
   embedded?: boolean;
   onTrashProjects?: (ids: string[]) => Promise<boolean>;
+  onOpenTrash?: () => void;
 }) {
   const [listing, setListing] = useState<Listing | null>(cachedListing),
     [project, setProject] = useState(''),
@@ -511,6 +513,11 @@ export function CloudBrowser({
               <I.Folder /> New folder
             </button>
           )}
+          {onOpenTrash && (
+            <button onClick={onOpenTrash}>
+              <I.Trash /> Trash
+            </button>
+          )}
           {folder && folder !== 'all' && (
             <button
               disabled={busy}
@@ -778,7 +785,7 @@ function CloudFileTable({
     </div>
   );
   return (
-    <div className="file-list-table">
+    <div className="list-table">
       <div className="cloud-table-scroll">
         <table className="cloud-file-table cloud-assets-table">
           <thead>
@@ -1076,8 +1083,8 @@ export function RecentFiles({ onOpen }: { onOpen: () => void }) {
   const shown = expanded ? files : files.slice(0, 5);
   const selected = shown.filter((file) => selectedKeys.includes(fileKey(file)));
   return (
-    <section className="home-recent-files" aria-label="Recent files">
-      <div className="home-projects-heading">
+    <section className="recent-files" aria-label="Recent files">
+      <div className="workspace-section-heading">
         <h2>Recent files {listing && <span>{files.length}</span>}</h2>
         {selected.length > 0 ? (
           <SelectionActions
@@ -1088,7 +1095,7 @@ export function RecentFiles({ onOpen }: { onOpen: () => void }) {
             label="Recent cloud file actions"
           />
         ) : (
-          <button className="home-view-all" onClick={onOpen}>
+          <button className="workspace-view-all" onClick={onOpen}>
             View all
           </button>
         )}
