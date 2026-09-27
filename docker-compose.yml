@@ -1,7 +1,7 @@
 name: default
+
 services:
   app:
-    image: cavalry-webapp:latest
     build: .
     environment:
       AUTH_OWNER_EMAIL: ${AUTH_OWNER_EMAIL:?Set AUTH_OWNER_EMAIL in .env}
