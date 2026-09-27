@@ -15,12 +15,6 @@ export default function Security() {
           <h1>Security code</h1>
           <p>Enter the 6-digit code from your authenticator.</p>
         </header>
-        <div className="login-identity">
-          <span>demo@studio.example</span>
-          <button type="button" data-goto="cavalry/sign-in">
-            Edit
-          </button>
-        </div>
         <fieldset className="login-fields">
           <SecurityCode
             value={code}

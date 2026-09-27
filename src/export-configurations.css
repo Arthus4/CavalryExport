@@ -1,0 +1,96 @@
+.export-configurations {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.export-configuration {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) var(--control-ui) auto;
+  align-items: end;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+}
+.export-configuration-index {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-surface-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+.export-configuration label {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+.export-configuration select {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-ui);
+  min-height: var(--control-ui);
+  font-size: var(--text-label);
+}
+.export-configuration-details,
+.export-configuration-remove {
+  display: grid;
+  place-items: center;
+  width: var(--control-ui);
+  height: var(--control-ui);
+  min-height: var(--control-ui);
+  padding: 0;
+  color: var(--color-text-muted);
+}
+.export-configuration-details svg {
+  width: 15px;
+  height: 15px;
+}
+.export-configuration-remove {
+  font-size: 20px;
+  line-height: 1;
+}
+.export-configuration-codec {
+  position: absolute;
+  z-index: 2;
+  right: var(--space-2);
+  top: calc(100% + var(--space-1));
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-3);
+  box-shadow: var(--shadow-popup);
+  color: var(--color-text-dim);
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+.export-configuration-add {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-compact);
+  padding-inline: var(--space-3);
+  color: var(--color-text-dim);
+}
+.export-configuration-add svg {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 520px) {
+  .export-configuration {
+    grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) var(--control-ui);
+  }
+  .export-configuration-remove {
+    grid-column: 4;
+  }
+}

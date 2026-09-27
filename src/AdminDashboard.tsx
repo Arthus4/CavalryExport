@@ -2,11 +2,10 @@ import Toast from './Toast';
 import { PageHeading, EmptyState } from './UI';
 import { WorkspaceTopbar } from './editor/ProjectBar';
 import { useEffect, useRef, useState } from 'react';
-import { api } from './templates/Catalog';
+import { api } from './api';
 import ClientTemplates from './ClientTemplates';
 import ClientBackgrounds from './ClientBackgrounds';
 import BotsPanel from './BotsPanel';
-import TeamsPanel from './TeamsPanel';
 import SettingsNavigation from './SettingsNavigation';
 import I from './editor/Icons';
 import './admin.css';
@@ -18,7 +17,7 @@ type Account = {
   sessions: number;
   expires?: number;
 };
-type ClientSection = 'templates' | 'assets' | 'assistants' | 'access' | 'teams';
+type ClientSection = 'templates' | 'assistants' | 'access';
 const labels = {
   active: 'Active',
   pending: 'Invitation pending',
@@ -27,11 +26,9 @@ const labels = {
 };
 const sections = [
   { id: 'templates', label: 'Templates' },
-  { id: 'assets', label: 'Assets' },
   { id: 'assistants', label: 'Assistants' },
   { id: 'access', label: 'Access' },
 ] as const;
-const teamSection = { id: 'teams', label: 'Teams & requests' } as const;
 
 export default function AdminDashboard({
   onClose,
@@ -52,8 +49,7 @@ export default function AdminDashboard({
     [filter, setFilter] = useState('all'),
     [selectedEmail, setSelectedEmail] = useState<string | null>(initialClient ?? null);
   const [section, setSection] = useState<ClientSection>(initialSection),
-    [visited, setVisited] = useState<ClientSection[]>(initialClient ? [initialSection] : []),
-    [showTeams, setShowTeams] = useState(initialSection === 'teams');
+    [visited, setVisited] = useState<ClientSection[]>(initialClient ? [initialSection] : []);
   const [inviteOpen, setInviteOpen] = useState(initialInviteOpen),
     [email, setEmail] = useState(''),
     [link, setLink] = useState(''),
@@ -98,7 +94,6 @@ export default function AdminDashboard({
     setSelectedEmail(account.email);
     setSection(first);
     setVisited([first]);
-    setShowTeams(false);
     setConfirm(null);
     setLink('');
     setInviteOpen(false);
@@ -173,7 +168,7 @@ export default function AdminDashboard({
             selected
               ? selected.owner
                 ? 'Your studio workspace and protected owner account.'
-                : 'Templates, resources, assistants and access for this client.'
+                : 'Templates, assets, assistants and access for this client.'
               : 'Manage client workspaces and invitations.'
           }
         >
@@ -398,7 +393,7 @@ export default function AdminDashboard({
                 {selected.owner && <span>Studio owner</span>}
               </div>
               <SettingsNavigation
-                items={showTeams ? [...sections, teamSection] : sections}
+                items={sections}
                 value={section}
                 onChange={navigate}
                 label="Client sections"
@@ -409,33 +404,14 @@ export default function AdminDashboard({
                   <>
                     <section hidden={section !== 'templates'} aria-label="Templates">
                       {visited.includes('templates') && (
-                        <ClientTemplates clientEmail={selected.email} />
-                      )}
-                    </section>
-                    <section hidden={section !== 'assets'} aria-label="Assets">
-                      {visited.includes('assets') && (
-                        <ClientBackgrounds clientEmail={selected.email} />
+                        <>
+                          <ClientTemplates clientEmail={selected.email} />
+                          <ClientBackgrounds clientEmail={selected.email} />
+                        </>
                       )}
                     </section>
                     <section hidden={section !== 'assistants'} aria-label="Assistants">
                       {visited.includes('assistants') && <BotsPanel clientEmail={selected.email} />}
-                      <div className="settings-team-link">
-                        <div>
-                          <h3>Working with several assistants?</h3>
-                          <p>Organize teams and follow their client requests.</p>
-                        </div>
-                        <button
-                          onClick={() => {
-                            setShowTeams(true);
-                            navigate('teams');
-                          }}
-                        >
-                          Teams & requests →
-                        </button>
-                      </div>
-                    </section>
-                    <section hidden={section !== 'teams'} aria-label="Teams and requests">
-                      {visited.includes('teams') && <TeamsPanel clientEmail={selected.email} />}
                     </section>
                   </>
                 ) : (

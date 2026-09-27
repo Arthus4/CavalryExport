@@ -1,7 +1,7 @@
-# Cavalry Export for Windows
+# CavalryExport Desktop
 
-The current desktop app is `cloud-main.mjs`. It signs in to the Cavalry account and synchronizes cloud files with a local folder. Build it with `npm run package:app`.
+The single desktop entrypoint is cloud-main.mjs. Build it with `npm run package:app`.
 
-The older local Node companion is available through `npm run package:desktop`. It serves Studio and rendering on the user's computer. Neither companion installs, starts, or manages Hermes.
+Desktop signs in to the cloud server and synchronizes files. Video rendering happens exclusively on the server. No local application server, renderer, native WebRTC binding or Hermes runtime is packaged.
 
-To connect an existing Hermes instance, open **Account → Assistants**, create a connection, and copy its URL and bearer token into Hermes MCP settings. The token can be revoked from the same page. See [HERMES-MCP.md](../HERMES-MCP.md).
+See [DESKTOP.md](../DESKTOP.md) for packaging and upgrade compatibility, and [HERMES-MCP.md](../HERMES-MCP.md) for connecting an existing assistant.

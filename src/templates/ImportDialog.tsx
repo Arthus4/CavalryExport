@@ -1,7 +1,8 @@
 import Toast from '../Toast';
 import { useState, useRef, useEffect } from 'react';
 import type { Composition } from '../editor/types';
-import { api, composition, useCatalog, type PublicTemplate } from './Catalog';
+import { api } from '../api';
+import { composition, useCatalog, type PublicTemplate } from './Catalog';
 import Dialog from './Dialog';
 async function base64(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -88,47 +89,79 @@ export default function ImportDialog({
   }
   return (
     <Dialog title="Import template" onClose={onClose} busy={busy}>
-      <form onSubmit={submit} className="template-form">
-        <p>
-          This file replaces the selected account’s Motion library. Existing montages keep their
-          timeline. Uploads are validated before replacing the current version.
-        </p>
-        <label>
-          Cavalry file (.cv)
-          <input
-            required={!file}
-            type="file"
-            accept=".cv,.cav"
-            onChange={(e) => void select(e.target.files?.[0] || null)}
-          />
-        </label>
-        {file && <p className="hint">{file.name}</p>}
-        <label>
-          Template name
-          <input required value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label>
-          Template assets (optional)
-          <input
-            type="file"
-            multiple
-            accept=".png,.jpg,.jpeg,.webp,.svg,.csv,.ttf,.otf,.woff,.woff2"
-            onChange={(e) => setAssets(Array.from(e.target.files || []))}
-          />
-        </label>
-        <p className="hint">
-          Include the images and fonts used by the scene. The original Cavalry file is uploaded and
-          stored on your server before processing.
-        </p>
-        <p>
-          All folders and compositions are imported. Text exposed in the Cavalry Control Centre
-          becomes editable in Properties.
-        </p>
-        {error && <Toast message={error} />}
-        <button className="primary" disabled={busy || !file} type="submit">
-          {busy ? 'Uploading and processing Cavalry…' : 'Import template'}
-        </button>
-      </form>
+      <div className="import-layout">
+        <div className="dialog-lead">
+          <span>Motion library</span>
+          <p>Replace the current template while keeping existing montage timelines intact.</p>
+        </div>
+        <form onSubmit={submit} className="template-form import-form">
+          <section className="dialog-section" aria-labelledby="import-source-title">
+            <div className="dialog-section-heading">
+              <div>
+                <h3 id="import-source-title">Template source</h3>
+                <p>Choose the Cavalry scene and the name shown in Studio.</p>
+              </div>
+              <span>Required</span>
+            </div>
+            <label>
+              Cavalry file (.cv)
+              <input
+                required={!file}
+                type="file"
+                accept=".cv,.cav"
+                onChange={(e) => void select(e.target.files?.[0] || null)}
+              />
+            </label>
+            {file && <p className="import-file-summary">{file.name}</p>}
+            <label>
+              Template name
+              <input
+                required
+                value={name}
+                maxLength={200}
+                placeholder="Template name"
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+          </section>
+          <section className="dialog-section" aria-labelledby="import-assets-title">
+            <div className="dialog-section-heading">
+              <div>
+                <h3 id="import-assets-title">Assets</h3>
+                <p>Add the images, fonts or data files used by the scene.</p>
+              </div>
+              <span>Optional</span>
+            </div>
+            <label>
+              Supporting files
+              <input
+                type="file"
+                multiple
+                accept=".png,.jpg,.jpeg,.webp,.svg,.csv,.ttf,.otf,.woff,.woff2"
+                onChange={(e) => setAssets(Array.from(e.target.files || []))}
+              />
+            </label>
+            {assets.length > 0 && (
+              <p className="import-file-summary">
+                {assets.length} asset{assets.length > 1 ? 's' : ''} selected
+              </p>
+            )}
+          </section>
+          <div className="dialog-summary">
+            <p>Folders and compositions are imported automatically.</p>
+            <p>Exposed text remains editable in Properties.</p>
+          </div>
+          {error && <Toast message={error} />}
+          <footer className="dialog-actions">
+            <button type="button" disabled={busy} onClick={onClose}>
+              Cancel
+            </button>
+            <button className="primary" disabled={busy || !file} type="submit">
+              {busy ? 'Importing…' : 'Import template'}
+            </button>
+          </footer>
+        </form>
+      </div>
     </Dialog>
   );
 }

@@ -1,4 +1,36 @@
 /* Native primitives. Feature styles own layout; controls inherit this contract. */
+.animated-selection {
+  isolation: isolate;
+}
+.batch-ratios.animated-selection {
+  position: relative;
+}
+.animated-selection > .selection-hover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  box-shadow: inset 0 0 0 1px var(--color-border-hover);
+  pointer-events: none;
+  opacity: 0;
+}
+.animated-selection > .selection-highlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  background: var(--color-accent);
+  pointer-events: none;
+  opacity: 0;
+}
+.animated-selection > button {
+  position: relative;
+  z-index: 3;
+  transition: color var(--duration-navigation) ease !important;
+}
+.animated-selection > button[aria-pressed='true'] {
+  background: transparent !important;
+}
 :where(button, .ui-button) {
   box-sizing: border-box;
   display: inline-flex;
@@ -101,7 +133,7 @@
   min-height: 96px;
   resize: vertical;
 }
-:where(input, select, textarea):hover:not(:disabled) {
+:where(input, select, textarea):hover:not(:disabled):not(:checked):not(:indeterminate) {
   border-color: var(--color-border-hover);
 }
 :where(
@@ -120,6 +152,29 @@
 }
 :where(input[type='file']) {
   height: auto;
+}
+:where(input[type='checkbox']) {
+  appearance: none;
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-small);
+  background: transparent;
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast),
+    opacity var(--duration-fast);
+}
+:where(input[type='checkbox']):checked {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 8 2.5 2.5L12 5' fill='none' stroke='%23182311' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+:where(input[type='checkbox']):indeterminate {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  background-image: linear-gradient(var(--color-on-accent), var(--color-on-accent));
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: var(--space-2) 2px;
 }
 :where(input[type='checkbox'], input[type='radio']) {
   width: var(--space-4);
@@ -241,7 +296,7 @@
   gap: var(--form-gap);
   min-width: 0;
 }
-:is(.settings-form, .template-form, .self-hosted-page) label {
+:is(.settings-form, .template-form) label {
   display: grid;
   gap: var(--field-gap);
   min-width: 0;
@@ -251,7 +306,7 @@
 .template-form :is(input, select, textarea) {
   width: 100%;
 }
-:is(.ui-error, .admin-error, .desktop-error, .login-error) {
+:is(.ui-error, .admin-error) {
   margin: 0;
   padding: var(--panel-padding);
   border: 1px solid var(--color-danger-border);
@@ -268,27 +323,6 @@
   background: var(--color-success-surface);
   color: var(--color-success-text);
   font-size: var(--text-label);
-}
-.connection-state {
-  font-size: var(--text-small);
-  color: var(--color-text-muted);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--control-gap);
-}
-.connection-state::before {
-  content: '';
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: 50%;
-  background: currentColor;
-  flex: none;
-}
-.connection-state[data-state='online'] {
-  color: var(--color-success-text);
-}
-.connection-state:is([data-state='offline'], [data-state='warning']) {
-  color: var(--color-warning-text);
 }
 /* Native dialog provides the focus trap, Escape event and focus restoration. */
 .template-dialog {
@@ -335,6 +369,10 @@
 }
 .template-dialog [role='alert'] {
   color: var(--color-danger);
+}
+.template-dialog:has(.import-layout),
+.template-dialog:has(.export-layout) {
+  max-width: 640px;
 }
 .settings-controls {
   display: inline-flex;
@@ -399,11 +437,6 @@
 .settings-menu .settings-menu-item[data-danger]:hover:not(:disabled) {
   background: var(--color-danger-surface);
   color: var(--color-danger);
-}
-.settings-menu-separator {
-  height: 1px;
-  margin: var(--space-1) var(--space-2);
-  background: var(--color-border);
 }
 @media (max-width: 767px) {
   .ui-page {

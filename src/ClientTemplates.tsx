@@ -1,6 +1,6 @@
 import Toast from './Toast';
 import { useEffect, useState } from 'react';
-import { api } from './templates/Catalog';
+import { api } from './api';
 import ImportDialog from './templates/ImportDialog';
 type Client = { email: string; status: string };
 type Version = {
@@ -38,7 +38,8 @@ export default function ClientTemplates({ clientEmail }: { clientEmail?: string 
       <h3>Templates</h3>
       <p>
         Upload a Cavalry file and its assets to replace this client’s library. Other clients keep
-        their current templates. The companion synchronizes this library to its Template folder.
+        their current templates. CavalryExport Desktop synchronizes this library to its Template
+        folder.
       </p>
       {error && <Toast message={error} />}
       <div className="admin-table">

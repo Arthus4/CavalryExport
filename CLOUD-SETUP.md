@@ -14,7 +14,7 @@ $env:DATA_DIR = Join-Path $PWD 'data-cloud-recette'
 $env:APP_URL = 'http://localhost:5173'
 $env:AUTH_COOKIE_SECURE = 'false'
 $env:AUTH_OWNER_EMAIL = 'recette@example.test'
-npm run dev:cloud
+npm run dev
 ```
 
 Ouvrir `http://localhost:5173`, créer le compte de recette par le parcours existant, importer un template et des médias factices. `data-cloud-recette` est indépendant du dossier `data` existant. Le rendu nécessite Chromium Playwright ; s'il est absent, l'installer explicitement avec `npx playwright install chromium`. FFmpeg est fourni par la dépendance existante.
@@ -25,7 +25,7 @@ Deuxième terminal, dans le même projet :
 $env:PATH = (Join-Path $PWD 'node-runtime') + ';' + $env:PATH
 $env:CAVALRY_AUTH_URL = 'http://localhost:5173'
 $env:CAVALRY_DESKTOP_DATA_DIR = Join-Path $PWD 'data-cloud-companion-recette'
-npm run dev:companion
+npm run dev:desktop
 ```
 
 Le compagnon demande la connexion au même compte dans le navigateur. Son profil de recette est séparé de l'application installée. Le dossier de copies locales est proposé dans `Cavalry Export/<identifiant du compte>` du répertoire utilisateur ; il est accessible par **Open folder** et modifiable dans **Settings**. Utiliser un volume NTFS sur Windows : la publication des copies utilise des liens physiques pour éviter d'écraser un fichier concurrent. Éviter un dossier déjà synchronisé par un autre logiciel.
@@ -70,6 +70,6 @@ Une URL `http://localhost:5173` est permise pour un paquet de recette locale uni
 
 ## Hébergement ultérieur
 
-Prévoir un serveur avec volume persistant pour `DATA_DIR`, une origine HTTPS stable, Node 22, Chromium Playwright et FFmpeg. Après construction du frontend, `npm run start:cloud` lance le serveur. Configurer `APP_URL`, `AUTH_OWNER_EMAIL`, `AUTH_COOKIE_SECURE=true` et le domaine du compagnon. Garder le port HTTP interne derrière le proxy HTTPS, avec l'en-tête Host d'origine.
+Prévoir un serveur avec volume persistant pour `DATA_DIR`, une origine HTTPS stable, Node 22, Chromium Playwright et FFmpeg. Après construction du frontend, `npm start` lance le serveur. Configurer `APP_URL`, `AUTH_OWNER_EMAIL`, `AUTH_COOKIE_SECURE=true` et le domaine du compagnon. Garder le port HTTP interne derrière le proxy HTTPS, avec l'en-tête Host d'origine.
 
 Le stockage utilise un volume serveur et PGlite avec un seul processus. Avant l'ouverture aux clients, dimensionner le volume et le rendu, définir sauvegardes/restauration et rétention des exports, puis valider sur l'hôte retenu. S3 et plusieurs workers sont des évolutions distinctes. Aucun déploiement n'est effectué par ce guide.

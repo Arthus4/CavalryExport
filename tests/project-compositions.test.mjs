@@ -5,9 +5,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
-import { validateProject } from '../server/byoc/project-model.mjs';
+import { validateProject } from '../server/project-model.mjs';
 import { accountProjectRepository } from '../server/account-projects.mjs';
-import { migrate, projectRepository } from '../server/byoc/postgres.mjs';
+import { migrate, projectRepository } from '../server/database.mjs';
 
 test('compositions persist inside one project in central and Node stores and reject invalid nested data', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'cavalry-compositions-'));

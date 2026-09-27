@@ -1,3 +1,4 @@
+import { hasSameOrigin } from './http.mjs';
 import { hashPassword, checkPassword } from './passwords.mjs';
 import {
   randomBytes,
@@ -246,13 +247,7 @@ export async function totpAuth({ dir, ownerEmail, secure = true, now = Date.now 
         });
         return true;
       }
-      let sameOrigin = false;
-      try {
-        const origin = new URL(req.headers.origin);
-        sameOrigin =
-          ['http:', 'https:'].includes(origin.protocol) && origin.host === req.headers.host;
-      } catch {}
-      if (req.method !== 'POST' || !sameOrigin) {
+      if (req.method !== 'POST' || !hasSameOrigin(req)) {
         send(403, { error: 'Request not allowed.' });
         return true;
       }

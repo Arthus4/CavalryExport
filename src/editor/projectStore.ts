@@ -1,26 +1,8 @@
-import {
-  listNodeProjects,
-  saveNodeProject,
-  deleteNodeProject,
-  restoreNodeProject,
-} from './nodeProjectStore';
-let storageMode: 'local' | 'node' | 'central' = 'local';
-export function setProjectStorage(mode: 'local' | 'node' | 'central') {
-  storageMode = mode;
-}
-export const usesNodeStorage = () => storageMode === 'node';
-export const usesCentralStorage = () => storageMode === 'central';
-export const usesServerStorage = () => storageMode !== 'local';
-let projectScope = 'locked';
-export function getProjectScope() {
-  return projectScope;
-}
-export function setProjectScope(scope: string) {
-  projectScope = scope;
-}
 import type { MotionBlock, MediaBlock, Source, CompField, Resolution } from './types';
 export type Project = {
   trashedAt?: number;
+  assetGroups?: { id: string; name: string }[];
+  assetGroupIds?: Record<string, string>;
   compositions?: ProjectComposition[];
   activeCompositionId?: string;
   remoteRevision?: string;
@@ -52,87 +34,188 @@ export type ProjectComposition = Pick<
   | 'trackCounts'
   | 'trackNames'
 >;
+import { projectCompositions } from '../../shared/projectCompositions';
 export { compositionTimeline, projectCompositions } from '../../shared/projectCompositions';
-export async function projectDB(scope = projectScope) {
-  return new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open(
-      scope === 'legacy' ? 'cavalry-montages' : 'cavalry-montages:' + scope,
-      1,
-    );
-    req.onupgradeneeded = () => req.result.createObjectStore('projects', { keyPath: 'id' });
-    req.onsuccess = () => {
-      const db = req.result;
-      db.onversionchange = () => db.close();
-      resolve(db);
-    };
-    req.onerror = () => reject(req.error);
-  });
+
+let projectScope = 'locked';
+export function getProjectScope() {
+  return projectScope;
 }
-export async function saveProject(project: Project, scope = projectScope) {
-  if (usesServerStorage()) return saveNodeProject(project, scope);
-  const db = await projectDB(scope);
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction('projects', 'readwrite');
-      tx.objectStore('projects').put(project);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error);
-    });
-  } finally {
-    db.close();
-  }
-}
-export async function deleteProject(id: string, scope = projectScope) {
-  if (usesServerStorage()) return deleteNodeProject(id, scope);
-  const db = await projectDB(scope);
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction('projects', 'readwrite');
-      const store = tx.objectStore('projects');
-      const request = store.get(id);
-      request.onsuccess = () => {
-        if (request.result) store.put({ ...request.result, trashedAt: Date.now() });
-      };
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error);
-    });
-  } finally {
-    db.close();
-  }
-}
-export async function loadProjects(trash = false): Promise<Project[]> {
-  if (usesServerStorage()) return listNodeProjects(projectScope, !trash, trash);
-  const db = await projectDB();
-  try {
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction('projects', 'readwrite');
-      const store = tx.objectStore('projects');
-      const req = store.getAll();
-      let result: Project[] = [];
-      req.onsuccess = () => {
-        const items = req.result as Project[];
-        for (const p of items)
-          if (p.trashedAt && p.trashedAt + 30 * 86400000 <= Date.now()) store.delete(p.id);
-        result = items.filter((p) =>
-          trash ? p.trashedAt && p.trashedAt + 30 * 86400000 > Date.now() : !p.trashedAt,
-        );
-      };
-      tx.oncomplete = () => resolve(result);
-      tx.onabort = () => reject(tx.error);
-      req.onerror = () => reject(req.error);
-    });
-  } finally {
-    db.close();
-  }
+export function setProjectScope(scope: string) {
+  projectScope = scope;
 }
 
-export async function restoreProject(project: Project, scope = projectScope) {
-  if (usesServerStorage()) return restoreNodeProject(project, scope);
-  if (!project.trashedAt || project.trashedAt + 30 * 86400000 <= Date.now())
-    throw Error('Project expired.');
-  const restored = { ...project, trashedAt: undefined };
-  await saveProject(restored, scope);
+import { api } from '../api';
+const projectPath = '/api/projects';
+const revisions = new Map<string, string>(),
+  assets = new Map<string, string>();
+export const projectRevision = (scope: string, id: string) => revisions.get(scope + ':' + id);
+export function rememberProject(scope: string, p: Project) {
+  if (p.remoteRevision) {
+    const key = scope + ':' + p.id;
+    if (revisions.get(key) !== p.remoteRevision)
+      for (const assetKey of assets.keys())
+        if (assetKey.startsWith(key + ':')) assets.delete(assetKey);
+    revisions.set(key, p.remoteRevision);
+  }
+}
+function hydrate(p: Project & { revision: string }): Project {
+  const sources = p.sources.map((s) => ({
+    ...s,
+    url: '/api/projects/' + p.id + '/assets/' + s.assetId,
+  }));
+  const relink = (blocks: Project['videoMediaBlocks']) =>
+    blocks.map((b) => ({
+      ...b,
+      source: sources.find((s) => s.id === b.source?.id) ?? b.source,
+    }));
+  return {
+    ...p,
+    remoteRevision: p.revision,
+    sources,
+    overlayBlocks: relink(p.overlayBlocks),
+    audioBlocks: relink(p.audioBlocks),
+    videoMediaBlocks: relink(p.videoMediaBlocks),
+    compositions: p.compositions?.map((c) => ({
+      ...c,
+      overlayBlocks: relink(c.overlayBlocks),
+      audioBlocks: relink(c.audioBlocks),
+      videoMediaBlocks: relink(c.videoMediaBlocks),
+    })),
+  };
+}
+export async function listProjects(scope: string, remember = true, trash = false) {
+  const { projects } = await api<{
+    projects: Array<Project & { revision: string }>;
+  }>(projectPath + (trash ? '/trash' : ''));
+  return projects.map((raw) => {
+    const p = hydrate(raw);
+    if (remember) rememberProject(scope, p);
+    return p;
+  });
+}
+export async function readProject(id: string) {
+  return hydrate(await api<Project & { revision: string }>(projectPath + '/' + id));
+}
+const blank = (p: Project) => ({
+  id: p.id,
+  name: p.name,
+  updatedAt: p.updatedAt,
+  resolution: p.resolution,
+  trackNames: p.trackNames,
+  motionBlocks: [],
+  overlayBlocks: [],
+  audioBlocks: [],
+  videoMediaBlocks: [],
+  sources: [],
+  compFields: {},
+});
+export async function saveProject(p: Project, scope = getProjectScope()) {
+  const path = projectPath + '/' + p.id,
+    mediaPath = '/api/projects/' + p.id,
+    key = scope + ':' + p.id;
+  const put = async (project: unknown, revision: string | null) =>
+    api<Project & { revision: string }>(path, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project, revision }),
+    });
+  if (!revisions.has(key)) {
+    const result = await put(blank(p), null);
+    revisions.set(key, result.revision);
+  }
+  const sources: Source[] = [];
+  for (const source of p.sources) {
+    let assetId = assets.get(key + ':' + source.id);
+    if (!assetId && source.assetId && source.url === mediaPath + '/assets/' + source.assetId)
+      assetId = source.assetId;
+    if (!assetId) {
+      let file: Blob | undefined = source.file;
+      if (
+        !file &&
+        source.url &&
+        /^\/api\/projects\/[a-f0-9-]{36}\/assets\/[a-f0-9-]{36}$/.test(source.url)
+      ) {
+        const response = await fetch(source.url, { redirect: 'error' });
+        if (!response.ok) throw Error('Could not copy media.');
+        file = await response.blob();
+      }
+      if (!file) throw Error('Relink ' + source.name + ' before saving to this node.');
+      const result = await api<{ id: string }>(path + '/assets', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'X-File-Name': encodeURIComponent(source.name),
+          'X-Media-Type': source.type,
+        },
+        body: file,
+      });
+      assetId = result.id;
+      assets.set(key + ':' + source.id, assetId);
+    }
+    sources.push({
+      id: source.id,
+      name: source.name,
+      type: source.type,
+      duration: source.duration,
+      hasAudio: source.hasAudio,
+      waveform: source.waveform,
+      assetId,
+    });
+  }
+  const relink = (blocks: Project['videoMediaBlocks']) =>
+    blocks.map(({ source, ...b }) => ({
+      ...b,
+      source: sources.find((s) => s.id === source?.id || (!source && s.name === b.name)),
+    }));
+  const result = await put(
+    {
+      ...blank(p),
+      outputFormat: p.outputFormat,
+      trackCounts: p.trackCounts,
+      sources,
+      assetGroups: p.assetGroups,
+      assetGroupIds: p.assetGroupIds,
+      compFields: p.compFields,
+      motionBlocks: p.motionBlocks,
+      overlayBlocks: relink(p.overlayBlocks),
+      audioBlocks: relink(p.audioBlocks),
+      videoMediaBlocks: relink(p.videoMediaBlocks),
+      ...(p.compositions
+        ? {
+            activeCompositionId: p.activeCompositionId || p.id,
+            compositions: projectCompositions(p).map((c) => ({
+              ...c,
+              overlayBlocks: relink(c.overlayBlocks),
+              audioBlocks: relink(c.audioBlocks),
+              videoMediaBlocks: relink(c.videoMediaBlocks),
+            })),
+          }
+        : {}),
+    },
+    revisions.get(key)!,
+  );
+  revisions.set(key, result.revision);
+}
+export async function deleteProject(p: string, scope = getProjectScope()) {
+  await api(projectPath + '/' + p, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ revision: revisions.get(scope + ':' + p) }),
+  });
+  revisions.delete(scope + ':' + p);
+}
+
+export async function restoreProject(p: Project, scope = getProjectScope()) {
+  const restored = hydrate(
+    await api<Project & { revision: string }>(projectPath + '/' + p.id + '/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ revision: p.remoteRevision }),
+    }),
+  );
+  rememberProject(scope, restored);
   return restored;
 }
+
+export const loadProjects = (trash = false) => listProjects(getProjectScope(), !trash, trash);

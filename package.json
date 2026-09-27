@@ -6,9 +6,7 @@
   "main": "desktop/cloud-main.mjs",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "dev:cloud": "node scripts/dev-cloud.mjs",
-    "dev:companion": "electron .",
-    "start:cloud": "node --experimental-strip-types scripts/start-cloud.mjs",
+    "dev:desktop": "electron .",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "format": "oxfmt \"src/**/*\" \"server/**/*\" \"shared/**/*\" \"scripts/**/*\" \"tests/**/*\" \"desktop/*.mjs\"",
@@ -17,15 +15,13 @@
     "start": "node --experimental-strip-types scripts/start.mjs",
     "test:browser": "tsc --noEmit && vite build && playwright test",
     "lint": "oxlint src server shared scripts tests desktop",
-    "package:desktop": "node scripts/package-desktop.mjs",
     "package:app": "node scripts/package-cloud.mjs",
     "format:check": "oxfmt --check \"src/**/*\" \"server/**/*\" \"shared/**/*\" \"scripts/**/*\" \"tests/**/*\" \"desktop/*.mjs\""
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.8",
+    "@phosphor-icons/react": "^2.1.10",
     "ffmpeg-static": "^5.3.0",
-    "node-datachannel": "0.33.4",
-    "pg": "8.23.0",
     "playwright": "^1.63.0",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",

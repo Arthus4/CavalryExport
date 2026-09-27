@@ -29,11 +29,12 @@
 .login-step {
   display: grid;
   align-content: start;
-  gap: var(--auth-group-gap);
+  gap: var(--space-compact);
 }
 .login-heading {
   display: grid;
   gap: var(--space-2);
+  margin-bottom: calc(var(--auth-group-gap) - var(--space-compact));
 }
 .login-card h1 {
   margin: 0;
@@ -48,23 +49,6 @@
   color: var(--color-text-muted);
   font-size: var(--text-label);
   line-height: 1.6;
-}
-.login-identity {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  margin-top: calc(-1 * var(--space-2));
-  border-bottom: 1px solid var(--color-border);
-}
-.login-identity > span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--color-text-dim);
-  font-size: var(--text-small);
 }
 .login-fields {
   display: grid;
@@ -179,7 +163,7 @@
 .login-card button.primary,
 .login-card a.primary {
   width: 100%;
-  min-height: var(--control-touch);
+  min-height: calc(var(--control-touch) - var(--space-2));
   background: var(--color-accent);
   color: var(--color-on-accent);
   font-size: var(--text-body);
@@ -197,6 +181,14 @@
 .security-code {
   position: relative;
 }
+.login-card .login-back {
+  justify-self: start;
+  min-height: var(--control-ui);
+  padding-inline: 0;
+}
+.login-card:has(.security-code) label[for='login-code'] {
+  display: none;
+}
 .security-code input,
 .security-code input:disabled {
   position: absolute;
@@ -207,17 +199,20 @@
 .security-code-slots {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--space-compact);
+  gap: var(--space-2);
 }
 .security-code-slots > span {
   display: grid;
   place-items: center;
-  height: var(--space-12);
+  height: calc(var(--space-12) + var(--space-4));
   border: 1px solid var(--color-border-hover);
   border-radius: var(--radius-control);
   background: var(--color-background);
   font: 500 var(--text-title) var(--font-mono);
   cursor: text;
+}
+.security-code-slots > span[data-filled='true'] {
+  animation: security-digit-in 180ms ease-out both;
 }
 .security-code:focus-within [data-selected='true'] {
   border-color: var(--color-border-hover);
@@ -417,5 +412,11 @@
 @keyframes login-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+@keyframes security-digit-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
   }
 }

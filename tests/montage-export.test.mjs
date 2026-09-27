@@ -49,6 +49,12 @@ test('simple export rejects same-track overlaps and keeps audio offsets', async 
       startTime: 0,
       duration: 0.4,
       sourceOffset: 0.2,
+      fadeIn: 0.1,
+      fadeOut: 0.1,
+      volume: 0.5,
+      brightness: 1.1,
+      contrast: 0.9,
+      saturation: 0.5,
     };
     assert.throws(
       () =>
@@ -87,6 +93,35 @@ test('simple export rejects same-track overlaps and keeps audio offsets', async 
       () => {},
     );
     assert.ok((await stat(file)).size > 1000);
+    const sample = async (time) => {
+      const { stdout } = await run(
+        ffmpeg,
+        [
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-ss',
+          String(time),
+          '-i',
+          file,
+          '-frames:v',
+          '1',
+          '-vf',
+          'scale=1:1',
+          '-f',
+          'rawvideo',
+          '-pix_fmt',
+          'rgb24',
+          'pipe:1',
+        ],
+        { windowsHide: true, encoding: 'buffer' },
+      );
+      return [...stdout].reduce((sum, value) => sum + value, 0);
+    };
+    assert.ok(
+      (await sample(0)) < (await sample(0.2)),
+      'fade-in must darken the opening exported frame',
+    );
     const { stderr } = await run(ffmpeg, ['-hide_banner', '-i', file, '-f', 'null', '-'], {
       windowsHide: true,
     });

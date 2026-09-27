@@ -1,4 +1,4 @@
-import { object, text, HttpError } from './byoc/http.mjs';
+import { object, text, HttpError } from './http.mjs';
 export function telegramSettings(value) {
   if (value === null) return null;
   object(value, ['allowedUsers', 'token']);

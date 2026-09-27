@@ -1,7 +1,7 @@
 import { readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { object, HttpError } from './byoc/http.mjs';
+import { object, HttpError } from './http.mjs';
 const text = (value, max) => {
   if (typeof value !== 'string' || !value.trim() || value.length > max)
     throw Error('Invalid or missing text.');

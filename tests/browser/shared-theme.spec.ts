@@ -57,6 +57,12 @@ test('companion React startup keeps the same top-left logo position', async ({ b
     height: 32,
   });
   await expect(page.locator('.desktop-loading .cavalry-brand-name')).toHaveCount(0);
+  const spinnerElement = page.locator('.desktop-spinner');
+  await expect(spinnerElement).toHaveCSS('width', '128px');
+  await expect(spinnerElement).toHaveCSS('height', '128px');
+  const spinner = await spinnerElement.boundingBox();
+  expect(spinner!.x + spinner!.width / 2).toBeCloseTo(210, 3);
+  await expect(page.locator('.desktop-loading')).toHaveCSS('text-align', 'center');
   await page.screenshot({ path: '.cache/companion-startup.png' });
   await context.close();
 });
@@ -76,17 +82,17 @@ test('website and companion share theme tokens and the companion remembers its t
     await target.route('**/api/deployment', (r) =>
       r.fulfill({
         json: companion
-          ? { mode: 'node', companion: true }
-          : { mode: 'standalone', projectStorage: 'central' },
+          ? { mode: 'cloud', cloud: true, companion: true }
+          : { mode: 'cloud', cloud: true },
       }),
     );
     await target.route('**/api/templates', (r) => r.fulfill({ json: [] }));
-    await target.route('**/api/account/projects', (r) => r.fulfill({ json: { projects: [] } }));
+    await target.route('**/api/projects', (r) => r.fulfill({ json: { projects: [] } }));
     await target.route('**/api/desktop-links', (r) =>
       r.fulfill({ json: { devices: [], iceServers: [] } }),
     );
-    await target.route('**/api/desktop-shell/workspace', (r) =>
-      r.fulfill({ json: { folder: 'Fixture folder' } }),
+    await target.route('**/api/desktop-shell/sync', (r) =>
+      r.fulfill({ json: { folder: 'Fixture folder', status: 'synced', files: 0 } }),
     );
     await target.route('**/api/exports', (r) =>
       r.fulfill({ json: { jobs: [], deliveryUnavailable: false } }),

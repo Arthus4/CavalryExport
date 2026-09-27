@@ -1,0 +1,51 @@
+.desktop-download {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border-radius: var(--radius-panel);
+  min-width: 0;
+}
+.desktop-download-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.desktop-download-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--control-touch);
+  height: var(--control-touch);
+  background: var(--color-surface-2);
+  border-radius: var(--radius-control);
+  color: var(--color-text-dim);
+}
+.desktop-download h3,
+.desktop-download p {
+  margin: 0;
+}
+.desktop-download h3 {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.desktop-download p {
+  margin-top: var(--space-1);
+  font-size: var(--text-label);
+}
+.desktop-download p,
+.desktop-download small {
+  color: var(--color-text-muted);
+}
+.desktop-download small {
+  font-size: var(--text-caption);
+}
+.desktop-download-action {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.desktop-download .ui-button {
+  max-width: 100%;
+}

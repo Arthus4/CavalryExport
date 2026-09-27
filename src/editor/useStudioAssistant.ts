@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Project } from './projectStore';
 import type { Composition } from './types';
-import { api } from '../templates/Catalog';
-import { studioCommand } from './studioCommands';
+import { api } from '../api';
+import { studioCommand } from '../../shared/studioCommands';
 export function useStudioAssistant(
   project: Project,
   library: Composition[],

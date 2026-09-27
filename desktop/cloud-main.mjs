@@ -10,7 +10,8 @@ import { desktopCloudSync } from './cloud-sync.mjs';
 import { desktopUpdates } from './updates.mjs';
 import { registerExplorerFolder, unregisterExplorerFolder } from './explorer-folder.mjs';
 
-app.setName('Cavalry Export');
+app.setName('CavalryExport Desktop');
+// Preserve accounts and synchronization state across the product rename.
 const privateRoot =
   process.env.CAVALRY_DESKTOP_DATA_DIR ||
   join(process.env.LOCALAPPDATA || app.getPath('userData'), 'Cavalry Node', 'cloud');
@@ -74,7 +75,7 @@ else {
     .whenReady()
     .then(launch)
     .catch((e) => {
-      dialog.showErrorBox('Cavalry Export', e.message);
+      dialog.showErrorBox('CavalryExport Desktop', e.message);
       app.quit();
     });
 }
@@ -149,7 +150,7 @@ async function launch() {
       await stop();
       const deployment = await (await request('/api/deployment')).json();
       if (!deployment.cloud)
-        throw Error('This companion requires Cavalry cloud mode on your server.');
+        throw Error('CavalryExport Desktop requires the Cavalry cloud server.');
       account = current.email;
       const identity = createHash('sha256')
         .update(platform + '\0' + account)
@@ -267,7 +268,7 @@ async function launch() {
         } else if (url.pathname.endsWith('/choose-folder')) {
           const selected = await dialog.showOpenDialog(win, {
             properties: ['openDirectory', 'createDirectory'],
-            title: 'Choose the parent folder for Cavalry Export',
+            title: 'Choose the parent folder for CavalryExport Desktop',
           });
           if (!selected.canceled && selected.filePaths[0]) {
             await sync.close();
@@ -390,11 +391,11 @@ async function launch() {
     } else if (!allowed(url)) event.preventDefault();
   });
   tray = new Tray(join(root, 'desktop/icon.png'));
-  tray.setToolTip('Cavalry Export');
+  tray.setToolTip('CavalryExport Desktop');
   tray.setContextMenu(
     Menu.buildFromTemplate([
       {
-        label: 'Open Cavalry Export',
+        label: 'Open CavalryExport Desktop',
         click: () => {
           win.show();
           win.focus();

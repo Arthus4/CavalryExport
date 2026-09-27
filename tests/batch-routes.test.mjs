@@ -5,8 +5,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
-import { migrate } from '../server/byoc/postgres.mjs';
-import { nodeProjects } from '../server/byoc/projects.mjs';
+import { migrate } from '../server/database.mjs';
+import { projectService } from '../server/projects.mjs';
 
 test('Batch HTTP routes enforce authentication, origin, ownership and retry idempotency', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'cavalry-batch-http-'));
@@ -15,7 +15,7 @@ test('Batch HTTP routes enforce authentication, origin, ownership and retry idem
   try {
     await migrate(db);
     let encodes = 0;
-    projects = await nodeProjects({
+    projects = await projectService({
       db,
       dir,
       jobs: new Map(),

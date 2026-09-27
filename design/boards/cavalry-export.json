@@ -2,6 +2,7 @@
   "version": 1,
   "name": "cavalry-export",
   "auto": false,
+  "deviceView": "monitor",
   "layout": {
     "rows": [
       [
@@ -13,43 +14,94 @@
       ]
     ]
   },
+  "baseLayout": {
+    "n_14n7h3eqnv92g": {
+      "x": 404,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    "n_15dzjr91y9s6uf": {
+      "x": 934,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    "n_1c3hf9x1hjvjw7": {
+      "x": 1478,
+      "y": 0,
+      "w": 1280,
+      "h": 800
+    },
+    "n_1brf7et172f5pj": {
+      "x": 2912,
+      "y": 4,
+      "w": 390,
+      "h": 844
+    },
+    "n_ssii40182xnki": {
+      "x": 3881,
+      "y": -44,
+      "w": 1920,
+      "h": 1080
+    },
+    "n_ef8yka12meb88": {
+      "x": 6797,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    "n_r2h4y311gz7vt": {
+      "x": 7975,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    "n_195liboxhavs6": {
+      "x": 10683,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    }
+  },
   "nodes": [
     {
       "key": "n_14n7h3eqnv92g",
       "frame": "cavalry/sign-in",
       "x": 404,
       "y": 0,
-      "w": 390,
-      "h": 844
+      "w": 1920,
+      "h": 1080
     },
     {
       "key": "n_15dzjr91y9s6uf",
       "frame": "cavalry/security",
-      "x": 934,
+      "x": 2554,
       "y": 0,
-      "w": 390,
-      "h": 844
+      "w": 1920,
+      "h": 1080,
+      "themeUser": "dark"
     },
     {
       "key": "n_1c3hf9x1hjvjw7",
       "frame": "cavalry/projects",
-      "x": 1478,
+      "x": 4705,
       "y": 0,
-      "w": 1280,
-      "h": 800
+      "w": 1920,
+      "h": 1080
     },
     {
       "key": "n_1brf7et172f5pj",
       "frame": "cavalry/companion",
-      "x": 2911,
+      "x": 6855,
       "y": 0,
-      "w": 390,
-      "h": 844
+      "w": 1920,
+      "h": 1080
     },
     {
       "key": "n_ssii40182xnki",
       "frame": "studio/editor",
-      "x": 4089,
+      "x": 9563,
       "y": 0,
       "w": 1920,
       "h": 1080
@@ -57,15 +109,15 @@
     {
       "key": "n_ef8yka12meb88",
       "frame": "companion/activity",
-      "x": 6797,
+      "x": 12271,
       "y": 0,
-      "w": 390,
-      "h": 844
+      "w": 1920,
+      "h": 1080
     },
     {
       "key": "n_r2h4y311gz7vt",
       "frame": "account/profile",
-      "x": 7975,
+      "x": 14979,
       "y": 0,
       "w": 1920,
       "h": 1080
@@ -73,10 +125,10 @@
     {
       "key": "n_195liboxhavs6",
       "frame": "admin/clients",
-      "x": 10683,
+      "x": 17687,
       "y": 0,
-      "w": 390,
-      "h": 844
+      "w": 1920,
+      "h": 1080
     }
   ],
   "order": 1,

@@ -40,19 +40,7 @@ export default function ProjectTabMenu({
           }
         }}
       >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m7 9.5 5 5 5-5" />
-        </svg>
+        <I.ChevronDown />
       </button>
       <div
         id={panelId}

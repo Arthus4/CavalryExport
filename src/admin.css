@@ -140,61 +140,6 @@
 .admin-dashboard > [hidden] {
   display: none;
 }
-.team-form {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-.team-form label {
-  display: grid;
-  gap: var(--field-gap);
-}
-.team-form fieldset {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  padding: var(--space-3);
-}
-.team-form fieldset label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-compact);
-  min-height: var(--control-ui);
-}
-.team-instructions {
-  grid-column: 1/-1;
-}
-.team-form textarea {
-  width: 100%;
-}
-.team-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: var(--space-4);
-}
-.team-grid article {
-  padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
-}
-.team-grid h4 {
-  margin: 0;
-}
-.team-grid button {
-  margin-left: var(--space-3);
-}
-.team-grid details {
-  margin-top: var(--space-3);
-}
-.team-grid details p {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-@media (max-width: 767px) {
-  .team-form {
-    grid-template-columns: 1fr;
-  }
-}
 .admin-shell {
   display: block;
   height: 100dvh;
@@ -205,36 +150,6 @@
 }
 .admin-shell .admin-page {
   min-width: 0;
-}
-.admin-topline {
-  font-size: var(--text-small);
-  color: var(--color-text-muted);
-}
-.admin-topline nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  min-width: 0;
-}
-.admin-topline nav > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.admin-topline button {
-  min-height: var(--header-control);
-  padding: var(--control-padding-y) var(--control-padding-x);
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--color-text-dim);
-  font-size: var(--text-small);
-  overflow-wrap: anywhere;
-  text-align: left;
-}
-.admin-topline button:hover:not(:disabled) {
-  background: var(--color-surface-2);
-  color: var(--color-text);
 }
 .admin-studio-back {
   flex: none;
@@ -285,17 +200,13 @@
   margin-top: var(--space-6);
   padding-inline: var(--space-2);
 }
-.account-sidebar-intro strong,
-.account-sidebar-label {
+.account-sidebar-intro strong {
   color: var(--color-text-muted);
   font-size: var(--text-small);
   font-weight: 500;
 }
 .account-sidebar-intro p {
   margin: var(--space-2) 0 0;
-}
-.account-sidebar-label {
-  padding-inline: var(--space-2);
 }
 .account-sidebar > .admin-studio-back {
   margin-top: auto;
@@ -398,15 +309,13 @@
 }
 .settings-section-heading p,
 .settings-security-row p,
-.settings-owner p,
-.settings-team-link p {
+.settings-owner p {
   margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
   font-size: var(--text-label);
 }
 .settings-security-row,
-.settings-heading-actions,
-.settings-team-link {
+.settings-heading-actions {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -416,15 +325,13 @@
   padding: var(--space-5) 0;
   border-bottom: 1px solid var(--color-border);
 }
-.settings-security-row h3,
-.settings-team-link h3 {
+.settings-security-row h3 {
   margin: 0;
   font-size: var(--text-body);
   font-weight: 500;
 }
 .settings-security-row > button,
-.settings-heading-actions > button,
-.settings-team-link > button {
+.settings-heading-actions > button {
   flex: none;
 }
 .settings-disclosure {
@@ -467,11 +374,6 @@
 .settings-owner > span {
   color: var(--color-text-muted);
   font-size: var(--text-small);
-}
-.settings-team-link {
-  margin-top: var(--space-4);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--color-border);
 }
 .client-counts,
 .client-identity-status {
@@ -558,8 +460,7 @@
 .admin-shell .admin-link input {
   min-width: 0;
 }
-.admin-shell .bots-panel > .admin-invite,
-.admin-shell .team-form {
+.admin-shell .bots-panel > .admin-invite {
   padding: var(--space-6);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
@@ -589,8 +490,7 @@
     border-right: 0;
     border-bottom: 1px solid var(--color-border);
   }
-  .account-sidebar-intro,
-  .account-sidebar-label {
+  .account-sidebar-intro {
     display: none;
   }
   .account-main {
@@ -607,18 +507,13 @@
     padding: var(--space-5);
     gap: var(--space-4);
   }
-  .admin-topline nav {
-    order: 3;
-    flex-basis: 100%;
-  }
   .account-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
   }
   .settings-security-row,
   .settings-heading-actions,
-  .settings-owner,
-  .settings-team-link {
+  .settings-owner {
     flex-direction: column;
     align-items: stretch;
     gap: var(--space-3);
@@ -629,8 +524,7 @@
   .admin-header-actions {
     width: 100%;
   }
-  .admin-shell .bots-panel > .admin-invite,
-  .admin-shell .team-form {
+  .admin-shell .bots-panel > .admin-invite {
     padding: var(--space-4);
   }
   .admin-shell .admin-filters {

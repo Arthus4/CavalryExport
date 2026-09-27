@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 export async function openProject(page: Page) {
-  await page.goto('/');
+  await page.goto('/?app=1');
   await page
     .getByRole('button', { name: /New project|Create my first project/ })
     .first()

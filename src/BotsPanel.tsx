@@ -1,7 +1,7 @@
 import { EmptyState } from './UI';
 import Toast from './Toast';
 import { useEffect, useState } from 'react';
-import { api } from './templates/Catalog';
+import { api } from './api';
 
 type Bot = {
   id: string;
@@ -71,15 +71,7 @@ export default function BotsPanel({
           permission: 'edit',
         }),
       });
-      const deployment = await api<{
-        cloud?: boolean;
-        companion?: boolean;
-        localOrigin?: string;
-      }>('/api/deployment');
-      const mcpOrigin =
-        deployment.companion && !deployment.cloud
-          ? deployment.localOrigin || 'http://127.0.0.1:47831'
-          : location.origin;
+      const mcpOrigin = location.origin;
       setConfig(
         'mcp_servers:\n  cavalry:\n    url: ' +
           mcpOrigin +

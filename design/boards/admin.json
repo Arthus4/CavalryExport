@@ -1,9 +1,6 @@
 {
   "version": 1,
   "name": "admin",
-  "title": "Administration",
-  "description": "Écrans actuels et états de admin, données fictives.",
-  "order": 12,
   "auto": false,
   "layout": {
     "rows": [
@@ -14,25 +11,47 @@
   },
   "nodes": [
     {
-      "frame": "admin/clients"
+      "key": "n_23v9xsdcistu",
+      "frame": "admin/clients",
+      "x": 404,
+      "y": 0,
+      "w": 1280,
+      "h": 800
     },
     {
-      "frame": "admin/templates"
+      "key": "n_1ipvoux1w9xczf",
+      "frame": "admin/templates",
+      "x": 1838,
+      "y": 0,
+      "w": 1280,
+      "h": 800
     },
     {
-      "frame": "admin/assets"
+      "key": "n_khmxjxq6ace7",
+      "frame": "admin/assistants",
+      "x": 3271,
+      "y": 0,
+      "w": 1280,
+      "h": 800
     },
     {
-      "frame": "admin/assistants"
+      "key": "n_1hdvqymm60vx8",
+      "frame": "admin/access",
+      "x": 4705,
+      "y": 0,
+      "w": 1280,
+      "h": 800
     },
     {
-      "frame": "admin/access"
-    },
-    {
-      "frame": "admin/teams"
-    },
-    {
-      "frame": "admin/invite"
+      "key": "n_adhzqr1e6o74h",
+      "frame": "admin/invite",
+      "x": 6138,
+      "y": 0,
+      "w": 1280,
+      "h": 800
     }
-  ]
+  ],
+  "order": 12,
+  "title": "Administration",
+  "description": "Écrans actuels et états de admin, données fictives."
 }

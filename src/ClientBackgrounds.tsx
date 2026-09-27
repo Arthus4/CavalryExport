@@ -1,6 +1,6 @@
 import Toast from './Toast';
 import { useEffect, useState } from 'react';
-import { api } from './templates/Catalog';
+import { api } from './api';
 type Background = { id: string; name: string; size: number; createdAt: number };
 export default function ClientBackgrounds({ clientEmail }: { clientEmail?: string }) {
   const [clients, setClients] = useState<string[]>([]),

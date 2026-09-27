@@ -1,10 +1,8 @@
 {
   "version": 1,
   "name": "access",
-  "title": "Connexion",
-  "description": "Écrans actuels et états de access, données fictives.",
-  "order": 15,
   "auto": false,
+  "deviceView": "monitor",
   "layout": {
     "rows": [
       [
@@ -12,12 +10,39 @@
       ]
     ]
   },
+  "baseLayout": {
+    "n_ourbqw1tfdl3u": {
+      "x": 404,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    "n_18e21ppm7b2fj": {
+      "x": 934,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    }
+  },
   "nodes": [
     {
-      "frame": "access/unavailable"
+      "key": "n_ourbqw1tfdl3u",
+      "frame": "access/unavailable",
+      "x": 404,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
     },
     {
-      "frame": "access/expired"
+      "key": "n_18e21ppm7b2fj",
+      "frame": "access/expired",
+      "x": 2554,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
     }
-  ]
+  ],
+  "order": 15,
+  "title": "Connexion",
+  "description": "Écrans actuels et états de access, données fictives."
 }

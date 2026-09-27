@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
-import { migrate } from '../server/byoc/postgres.mjs';
+import { migrate } from '../server/database.mjs';
 import { createApp } from '../server/index.mjs';
 
 test('cloud media survives interrupted uploads, isolates accounts and verifies content before publication', async () => {
@@ -19,7 +19,6 @@ test('cloud media survives interrupted uploads, isolates accounts and verifies c
   };
   const start = async () => {
     server = await createApp({
-      mode: 'cloud',
       dataDir: dir,
       database: db,
       auth,
@@ -52,7 +51,17 @@ test('cloud media survives interrupted uploads, isolates accounts and verifies c
   try {
     await migrate(db);
     await start();
-    assert.equal((await (await request('/api/deployment')).json()).cloud, true);
+    assert.deepEqual(await (await request('/api/deployment')).json(), {
+      mode: 'cloud',
+      cloud: true,
+      renderLocation: 'server',
+      assistantMode: 'external',
+      projectStorage: 'cloud',
+    });
+    assert.equal((await request('/api/desktop/presence')).status, 404);
+    assert.equal((await request('/api/control/nodes')).status, 404);
+    assert.equal((await request('/api/node-login/browser-token', 'POST', {})).status, 404);
+    assert.equal((await request('/api/node-login/start', 'POST', { desktop: false })).status, 400);
     assert.equal((await request('/api/cloud/manifest', 'GET', undefined, '')).status, 401);
     const project = {
       id: randomUUID(),
@@ -111,6 +120,18 @@ test('cloud media survives interrupted uploads, isolates accounts and verifies c
     assert.equal((await request(upload, 'PUT', {})).status, 200, 'commit is idempotent');
     const manifest = await (await request('/api/cloud/manifest')).json();
     assert.equal(manifest.files.length, 1);
+    const organization = await (await request('/api/cloud/organization', 'POST', { action: 'create', name: 'Rushes' })).json();
+    const folderId = organization.folders[0].id;
+    const fileKey = manifest.files[0].kind + ':' + manifest.files[0].id;
+    assert.equal((await request('/api/cloud/organization', 'POST', { action: 'move', folderId, files: [fileKey] })).status, 200);
+    assert.equal((await request('/api/cloud/organization', 'POST', { action: 'move', folderId, files: [fileKey] }, 'bob')).status, 404);
+    assert.equal((await request('/api/cloud/organization', 'POST', { action: 'rename', id: folderId, name: 'Footage' })).status, 200);
+    await stop();
+    await start();
+    const organized = await (await request('/api/cloud/files')).json();
+    assert.equal(organized.files[0].folderId, folderId);
+    assert.equal(organized.folders[0].name, 'Footage');
+    assert.deepEqual((await (await request('/api/cloud/files', 'GET', undefined, 'bob')).json()).folders, []);
     assert.ok(
       Number.isFinite(manifest.files[0].createdAt) && manifest.files[0].createdAt > 0,
       'cloud files expose an upload date for recent sorting',
@@ -164,8 +185,25 @@ test('cloud media survives interrupted uploads, isolates accounts and verifies c
     );
     assert.equal((await request(trashUrl, 'POST', { sha256: cloudFile.sha256 })).status, 200);
     assert.equal((await (await request('/api/cloud/manifest')).json()).files.length, 1);
-    assert.ok(
-      await readFile(
+    assert.equal((await request(trashUrl, 'DELETE', { sha256: cloudFile.sha256 })).status, 200);
+    assert.equal((await request('/api/cloud/trash', 'DELETE', undefined, 'bob')).status, 200);
+    assert.equal((await (await request('/api/cloud/files')).json()).files.length, 1);
+    assert.equal((await request('/api/cloud/trash', 'DELETE')).status, 200);
+    assert.equal((await (await request('/api/cloud/files')).json()).files.length, 0);
+    assert.equal((await request(cloudFile.url)).status, 404);
+    const current = await (await request('/api/projects/' + project.id)).json();
+    assert.equal(
+      (await request('/api/projects/' + project.id, 'DELETE', { revision: current.revision }))
+        .status,
+      200,
+    );
+    assert.equal((await (await request('/api/projects/trash')).json()).projects.length, 1);
+    assert.equal((await request('/api/projects/trash', 'DELETE', undefined, 'bob')).status, 200);
+    assert.equal((await (await request('/api/projects/trash')).json()).projects.length, 1);
+    assert.equal((await request('/api/projects/trash', 'DELETE')).status, 200);
+    assert.equal((await (await request('/api/projects/trash')).json()).projects.length, 0);
+    await assert.rejects(
+      readFile(
         join(
           dir,
           'projects',

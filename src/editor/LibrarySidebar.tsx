@@ -1,4 +1,4 @@
-import { useContext, useEffect } from 'react';
+import { useContext } from 'react';
 import ImportDialog from '../templates/ImportDialog';
 import { AccountContext } from '../AccountContext';
 import CompositionList from './CompositionList';
@@ -7,13 +7,14 @@ import { useState, useRef } from 'react';
 import type { Composition, Source } from './types';
 import I from './Icons';
 import { useCatalog } from '../templates/Catalog';
+import { clipEffectPresets } from './clipEffectPresets';
 
-function showDragCard(e: React.DragEvent<HTMLDivElement>) {
+function showDragCard(e: React.DragEvent<HTMLElement>) {
   document.documentElement.dataset.libraryDrag = Array.from(e.dataTransfer.types).join(' ');
   const blank = document.createElement('canvas');
   blank.width = blank.height = 1;
   e.dataTransfer.setDragImage(blank, 0, 0);
-  const card = e.currentTarget.cloneNode(true) as HTMLDivElement;
+  const card = e.currentTarget.cloneNode(true) as HTMLElement;
   const bounds = e.currentTarget.getBoundingClientRect();
   card.classList.add('library-drag-preview');
   card.inert = true;
@@ -40,21 +41,41 @@ function showDragCard(e: React.DragEvent<HTMLDivElement>) {
   document.addEventListener('drop', clean);
   document.addEventListener('dragend', clean);
 }
-function CompItem({ comp, onAdd }: { comp: Composition; onAdd: () => void }) {
+function CompItem({
+  comp,
+  onAdd,
+  renderMode = false,
+  disabled = false,
+}: {
+  comp: Composition;
+  onAdd: () => void;
+  renderMode?: boolean;
+  disabled?: boolean;
+}) {
   return (
     <div
       className="library-drag-card"
-      title="Drag to timeline · Double-click to add"
-      draggable
+      title={renderMode ? 'Drag to Batch · Click to add' : 'Drag to timeline · Double-click to add'}
+      draggable={!disabled}
       data-comp-id={comp.id}
       onDragStart={(e) => {
-        e.dataTransfer.setData('compId', comp.id);
-        e.dataTransfer.setData(`comptrack-${comp.target}`, '1');
+        if (disabled) {
+          e.preventDefault();
+          return;
+        }
+        if (renderMode) e.dataTransfer.setData('application/x-cavalry-batch-source', comp.id);
+        else {
+          e.dataTransfer.setData('compId', comp.id);
+          e.dataTransfer.setData(`comptrack-${comp.target}`, '1');
+        }
         e.dataTransfer.effectAllowed = 'copy';
         showDragCard(e);
       }}
       onDoubleClick={(e) => {
-        if (!(e.target as HTMLElement).closest('button')) onAdd();
+        if (!disabled && !renderMode && !(e.target as HTMLElement).closest('button')) onAdd();
+      }}
+      onClick={(e) => {
+        if (renderMode && !disabled && !(e.target as HTMLElement).closest('button')) onAdd();
       }}
       style={{ '--card-accent': comp.color } as React.CSSProperties}
     >
@@ -71,7 +92,8 @@ function CompItem({ comp, onAdd }: { comp: Composition; onAdd: () => void }) {
           e.stopPropagation();
           onAdd();
         }}
-        title="Add to timeline"
+        disabled={disabled}
+        title={renderMode ? 'Add to renders' : 'Add to timeline'}
       >
         <I.Plus />
       </button>
@@ -79,47 +101,35 @@ function CompItem({ comp, onAdd }: { comp: Composition; onAdd: () => void }) {
   );
 }
 
-function SourcePreview({ source }: { source: Source }) {
-  const [url, setUrl] = useState('');
-  useEffect(() => {
-    if (!source.file) {
-      setUrl(source.url ?? '');
-      return;
-    }
-    const next = URL.createObjectURL(source.file);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
-  }, [source.file, source.url]);
-  return url ? (
-    <audio controls preload="metadata" src={url} aria-label={'Preview audio: ' + source.name} />
-  ) : null;
-}
 function SourceItem({
   source,
   onDelete,
   onAdd,
+  onPreview,
+  previewing = false,
 }: {
   source: Source;
   onDelete?: () => void;
-  onAdd: () => void;
+  onAdd?: () => void;
+  onPreview?: () => void;
+  previewing?: boolean;
 }) {
-  const [preview, setPreview] = useState(false);
   return (
     <>
       <div
         className="library-drag-card library-source-card"
-        draggable
-        title="Drag to timeline"
+        draggable={!!onAdd}
+        title={onAdd ? 'Drag to timeline' : source.name}
         onDragStart={(e) => {
           e.dataTransfer.setData('sourceId', source.id);
           e.dataTransfer.setData('sourceName', source.name);
           e.dataTransfer.setData('sourceType', source.type);
           e.dataTransfer.setData('sourcetype-' + source.type, '1');
-          e.dataTransfer.effectAllowed = 'copy';
+          e.dataTransfer.effectAllowed = 'copyMove';
           showDragCard(e);
         }}
         onDoubleClick={(e) => {
-          if (!(e.target as HTMLElement).closest('button')) onAdd();
+          if (!(e.target as HTMLElement).closest('button')) onAdd?.();
         }}
       >
         <span className="library-source-icon">
@@ -128,24 +138,26 @@ function SourceItem({
         <div className="library-source-name">
           <span title={source.name}>{source.name}</span>
         </div>
-        {(source.type === 'music' || source.hasAudio) && (
+        {onPreview && (source.type === 'music' || source.type === 'video') && (
           <button
             className="library-action"
             aria-label={'Preview ' + source.name}
-            aria-expanded={preview}
-            onClick={() => setPreview((v) => !v)}
+            aria-pressed={previewing}
+            onClick={onPreview}
           >
             <I.Play />
           </button>
         )}
-        <button
-          className="library-action"
-          aria-label={'Add ' + source.name}
-          title="Add to timeline"
-          onClick={onAdd}
-        >
-          <I.Plus />
-        </button>
+        {onAdd && (
+          <button
+            className="library-action"
+            aria-label={'Add ' + source.name}
+            title="Add to timeline"
+            onClick={onAdd}
+          >
+            <I.Plus />
+          </button>
+        )}
         {onDelete && (
           <button
             className="library-action library-delete"
@@ -157,11 +169,6 @@ function SourceItem({
           </button>
         )}
       </div>
-      {preview && (
-        <div className="library-audio-preview">
-          <SourcePreview source={source} />
-        </div>
-      )}
     </>
   );
 }
@@ -173,17 +180,28 @@ function LibrarySidebar({
   onDeleteSource,
   canDeleteSource = () => true,
   onAddSource,
+  onPreviewSource,
+  previewSourceId,
   importInputRef,
+  onChooseComposition,
+  onApplyClipEffect,
+  disabled = false,
 }: {
   importInputRef?: React.RefObject<HTMLInputElement | null>;
   onAdd: (c: Composition) => void;
   sources: Source[];
-  onImportSources: (ss: Source[]) => void;
-  onDeleteSource: (id: string) => void;
+  onImportSources?: (ss: Source[]) => void;
+  onDeleteSource?: (id: string) => void;
   canDeleteSource?: (id: string) => boolean;
-  onAddSource: (s: Source) => void;
+  onAddSource?: (s: Source) => void;
+  onPreviewSource?: (s: Source) => void;
+  previewSourceId?: string;
+  onChooseComposition?: (id: string) => void;
+  onApplyClipEffect?: (id: string) => void;
+  disabled?: boolean;
 }) {
   const account = useContext(AccountContext);
+  const renderMode = !!onChooseComposition;
 
   const [cavalryFile, setCavalryFile] = useState<File | null>(null);
   const [mediaError, setMediaError] = useState(''),
@@ -212,7 +230,7 @@ function LibrarySidebar({
       if (scenes.length && !account.owner)
         throw new Error('Sign in as an administrator to import Cavalry templates.');
       const mediaFiles = list.filter((f) => !scenes.includes(f));
-      if (mediaFiles.length) onImportSources(await importMedia(mediaFiles));
+      if (mediaFiles.length && onImportSources) onImportSources(await importMedia(mediaFiles));
       if (scenes.length) setCavalryFile(scenes[0]);
       setSearch('');
     } catch (e) {
@@ -227,10 +245,10 @@ function LibrarySidebar({
       className="library-sidebar"
       aria-label="Library"
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('Files')) e.preventDefault();
+        if (!renderMode && e.dataTransfer.types.includes('Files')) e.preventDefault();
       }}
       onDrop={(e) => {
-        if (e.dataTransfer.files.length) {
+        if (!renderMode && e.dataTransfer.files.length) {
           e.preventDefault();
           e.stopPropagation();
           handleImport(e.dataTransfer.files);
@@ -241,7 +259,7 @@ function LibrarySidebar({
         <span className="library-heading">Library</span>
       </header>
       <div className="library-search">
-        <i className="fa fa-search" aria-hidden="true" />
+        <I.Search />
         <input
           type="search"
           aria-label="Search the library"
@@ -251,7 +269,7 @@ function LibrarySidebar({
         />
         {search && (
           <button aria-label="Clear search" onClick={() => setSearch('')}>
-            ×
+            <I.Close />
           </button>
         )}
       </div>
@@ -278,24 +296,26 @@ function LibrarySidebar({
             {mediaError}
           </p>
         )}
-        <div className="library-project-assets">
-          <CompositionList query={query}>
-            {media.length > 0 && (
-              <section className="library-project-media" aria-label="Imported media">
-                <div className="library-results">
-                  {media.map((s) => (
-                    <SourceItem
-                      key={s.id}
-                      source={s}
-                      onAdd={() => onAddSource(s)}
-                      onDelete={canDeleteSource(s.id) ? () => onDeleteSource(s.id) : undefined}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-          </CompositionList>
-        </div>
+        <CompositionList
+          query={query}
+          onChoose={onChooseComposition}
+          disabled={disabled}
+          media={media.map((s) => ({
+            id: s.id,
+            content: (
+              <SourceItem
+                key={s.id}
+                source={s}
+                onAdd={onAddSource ? () => onAddSource(s) : undefined}
+                onPreview={onPreviewSource ? () => onPreviewSource(s) : undefined}
+                previewing={previewSourceId === s.id}
+                onDelete={
+                  onDeleteSource && canDeleteSource(s.id) ? () => onDeleteSource(s.id) : undefined
+                }
+              />
+            ),
+          }))}
+        />
         <details open className="library-root">
           <summary>
             <span>Motion</span>
@@ -310,7 +330,13 @@ function LibrarySidebar({
             {query ? (
               <div className="library-results">
                 {compositions.map((c) => (
-                  <CompItem key={c.id} comp={c} onAdd={() => onAdd(c)} />
+                  <CompItem
+                    key={c.id}
+                    comp={c}
+                    onAdd={() => onAdd(c)}
+                    renderMode={renderMode}
+                    disabled={disabled}
+                  />
                 ))}
               </div>
             ) : (
@@ -329,12 +355,24 @@ function LibrarySidebar({
                     }
                   >
                     <summary>
+                      <span className="library-disclosure">
+                        <I.ChevronUp />
+                      </span>
                       <I.Folder />
-                      <span title={folder}>{folder}</span>
+                      <span className="library-folder-name" title={folder}>
+                        {folder}
+                      </span>
+                      <span className="library-count">{items.length}</span>
                     </summary>
                     <div>
                       {items.map((c) => (
-                        <CompItem key={c.id} comp={c} onAdd={() => onAdd(c)} />
+                        <CompItem
+                          key={c.id}
+                          comp={c}
+                          onAdd={() => onAdd(c)}
+                          renderMode={renderMode}
+                          disabled={disabled}
+                        />
                       ))}
                     </div>
                   </details>
@@ -348,6 +386,39 @@ function LibrarySidebar({
             )}
           </section>
         </details>
+        {!renderMode && <details open className="library-root">
+          <summary><span>Effects</span></summary>
+          <section className="library-section" aria-label="Effects">
+            {(['video', 'audio'] as const).map((group) => {
+              const effects = clipEffectPresets.filter((effect) => effect.group === group && (effect.name + ' ' + group).toLowerCase().includes(query));
+              return effects.length > 0 && <details key={group} open className="library-folder">
+                <summary>
+                  <span className="library-disclosure"><I.ChevronUp /></span>
+                  {group === 'video' ? <I.Vid /> : <I.Music />}
+                  <span className="library-folder-name">{group === 'video' ? 'Video' : 'Audio'}</span>
+                  <span className="library-count">{effects.length}</span>
+                </summary>
+                <div>{effects.map((effect) => <button
+                  key={effect.id}
+                  type="button"
+                  className="library-drag-card clip-effect-card"
+                  draggable={!disabled}
+                  disabled={disabled}
+                  title={'Drag onto a ' + group + ' clip; click to apply to the selected clip'}
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData('application/x-cavalry-clip-effect', effect.id);
+                    event.dataTransfer.setData('clip-effect-' + group, '1');
+                    if (['fade-to-black', 'fade-from-black', 'crossfade', 'audio-fade-in', 'audio-fade-out'].includes(effect.id))
+                      event.dataTransfer.setData('clip-effect-transition', '1');
+                    event.dataTransfer.effectAllowed = 'copy';
+                    showDragCard(event);
+                  }}
+                  onClick={() => onApplyClipEffect?.(effect.id)}
+                >{group === 'video' ? <I.Vid /> : <I.Music />}<span>{effect.name}</span></button>)}</div>
+              </details>;
+            })}
+          </section>
+        </details>}
       </div>
       {cavalryFile && (
         <ImportDialog
@@ -356,10 +427,6 @@ function LibrarySidebar({
           onImported={() => setSearch('')}
         />
       )}
-      <footer className="library-footer">
-        <i className="fa fa-hand-pointer-o" aria-hidden="true" />
-        <span>Drag to timeline · Double-click to add</span>
-      </footer>
     </aside>
   );
 }

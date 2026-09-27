@@ -8,7 +8,6 @@ COPY public ./public
 COPY server ./server
 COPY shared ./shared
 COPY scripts ./scripts
-COPY deploy ./deploy
 RUN npm run build && npm prune --omit=dev && mkdir -p /app/data && chown -R node:node /app/data /root/.cache/ms-playwright && mv /root/.cache/ms-playwright /opt/playwright
 ENV NODE_ENV=production HOST=0.0.0.0 API_PORT=3001 DATA_DIR=/app/data PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
 USER node

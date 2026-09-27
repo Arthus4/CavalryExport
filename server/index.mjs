@@ -1,8 +1,5 @@
-import { syncTemplateFiles } from './template-files.mjs';
 import { streamMedia } from './media-file.mjs';
-import { mediaType } from './local-files.mjs';
-import { securityHeaders } from './byoc/http.mjs';
-import { desktopSignaling } from './desktop-signaling.mjs';
+import { securityHeaders, hasSameOrigin } from './http.mjs';
 import { accountProjects, accountProjectRepository } from './account-projects.mjs';
 import { cloudSync } from './cloud-sync.mjs';
 import { studioBots } from './studio-bots.mjs';
@@ -20,7 +17,6 @@ import { archive } from './archive.mjs';
 import { createServer } from 'node:http';
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, readdir, rename, rm } from 'node:fs/promises';
-import { createReadStream } from 'node:fs';
 import { resolve, join, extname, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -33,8 +29,9 @@ import {
 } from './templates.mjs';
 import { Renderer } from './renderer.mjs';
 import { distributions } from './distributions.mjs';
-import { centralLogin, nodeLogin } from './central-login.mjs';
+import { centralLogin } from './central-login.mjs';
 import { exportActivity, exportFile } from './export-activity.mjs';
+import { outputFormat, outputExtension } from './export-format.mjs';
 
 export async function createApp({
   dataDir = resolve(process.env.DATA_DIR || 'data'),
@@ -43,19 +40,10 @@ export async function createApp({
   auth: authOverride,
   ownerEmail: ownerOverride,
   database,
-  desktop = false,
-  templateLoader,
-  templateAssetsLoader,
   mediaDir,
-  localFiles,
-  centralProjectRequest,
-  mode = process.env.CAVALRY_MODE || 'standalone',
 } = {}) {
-  const cloud = mode === 'cloud';
-  if (cloud && desktop) throw Error('Cloud rendering must run on the server.');
   await mkdir(dataDir, { recursive: true });
-  renderer ||= new Renderer({ outputDir: localFiles?.paths.exports || join(dataDir, 'exports') });
-  if (localFiles) renderer.localFiles = localFiles;
+  renderer ||= new Renderer({ outputDir: join(dataDir, 'exports') });
   const ownerEmail = (ownerOverride ?? process.env.AUTH_OWNER_EMAIL ?? '').trim().toLowerCase();
   const localHTTP =
     process.env.AUTH_COOKIE_SECURE === 'false' &&
@@ -63,17 +51,8 @@ export async function createApp({
   const secure =
     !localHTTP &&
     (process.env.NODE_ENV === 'production' || process.env.AUTH_COOKIE_SECURE === 'true');
-  const auth =
-    authOverride ??
-    (mode === 'node' && process.env.CAVALRY_AUTH_URL
-      ? nodeLogin({
-          platform: process.env.CAVALRY_AUTH_URL,
-          ownerEmail,
-          secure,
-        })
-      : await totpAuth({ dir: join(dataDir, 'auth'), ownerEmail, secure }));
-  const authorization = mode === 'standalone' || cloud ? centralLogin({ auth }) : null;
-  const signaling = mode === 'standalone' ? desktopSignaling({ auth }) : null;
+  const auth = authOverride ?? (await totpAuth({ dir: join(dataDir, 'auth'), ownerEmail, secure }));
+  const authorization = centralLogin({ auth });
   const downloads = distributions({
     dir: resolve(process.env.DISTRIBUTIONS_DIR || 'releases'),
     auth,
@@ -81,27 +60,6 @@ export async function createApp({
   const templates = new Map(),
     jobs = new Map(),
     thumbnails = new Map();
-  let templateRefresh,
-    templateChecked = 0,
-    remoteIds = [];
-  async function refreshRemoteTemplates() {
-    if (!templateLoader || Date.now() - templateChecked < 30000) return;
-    templateRefresh ??= (async () => {
-      const remote = await templateLoader();
-      if (localFiles)
-        await syncTemplateFiles(localFiles.paths.motion, remote, templateAssetsLoader);
-      for (const id of remoteIds) {
-        templates.delete(id);
-        thumbnails.delete(id);
-      }
-      remoteIds = remote.map((t) => t.id);
-      for (const t of remote) templates.set(t.id, { ...t, account: ownerEmail });
-      templateChecked = Date.now();
-    })().finally(() => {
-      templateRefresh = null;
-    });
-    await templateRefresh;
-  }
   const sequences = await offlineSequences({
     dir: join(dataDir, 'sequences'),
     renderer,
@@ -109,74 +67,47 @@ export async function createApp({
     jobs,
     templatesFor: (user) => templatesForAccount(templates, user, ownerEmail),
   });
-  const cloudDocuments = cloud ? accountProjectRepository(join(dataDir, 'projects')) : null;
-  let projects, ownedDatabase;
-  if (mode === 'node' || cloud) {
-    const { connectDatabase } = await import('./byoc/postgres.mjs');
-    const { nodeProjects } = await import('./byoc/projects.mjs');
-    if (!database && cloud) {
-      const { PGlite } = await import('@electric-sql/pglite');
-      const { migrate } = await import('./byoc/postgres.mjs');
-      ownedDatabase = database = new PGlite(join(dataDir, 'cloud-database'));
-      await database.waitReady;
-      await migrate(database);
-    }
-    database ??= await connectDatabase();
-    projects = await nodeProjects({
-      db: database,
-      dir: dataDir,
-      auth,
-      templatesFor: (user) => templatesForAccount(templates, user, ownerEmail),
-      renderer,
-      jobs,
-      mediaDir,
-      localFiles,
-      centralProjectRequest,
-      documents: cloudDocuments,
-    });
+  const cloudDocuments = accountProjectRepository(join(dataDir, 'projects'));
+  let ownedDatabase;
+  if (!database) {
+    const { PGlite } = await import('@electric-sql/pglite');
+    const { migrate } = await import('./database.mjs');
+    ownedDatabase = database = new PGlite(join(dataDir, 'cloud-database'));
+    await database.waitReady;
+    await migrate(database);
   }
-  const accountDocuments =
-    mode === 'standalone' || cloud
-      ? accountProjects({
-          dir: join(dataDir, 'projects'),
-          auth,
-          nodeUser: authorization?.projectUser,
-          templatesFor: (user) => templatesForAccount(templates, user, ownerEmail),
-          repository: cloudDocuments,
-        })
-      : null;
-  const synchronization = cloud
-    ? cloudSync({
-        dir: join(dataDir, 'sync-uploads'),
-        auth,
-        projects,
-        db: database,
-        jobs,
-        mediaDir: mediaDir || join(dataDir, 'media'),
-      })
-    : null;
-  const localBotToken =
-    mode === 'node' && process.env.HERMES_MCP_TOKEN_FILE
-      ? (await readFile(process.env.HERMES_MCP_TOKEN_FILE, 'utf8')).trim()
-      : undefined;
+  const { projectService } = await import('./projects.mjs');
+  const projects = await projectService({
+    db: database,
+    dir: dataDir,
+    auth,
+    templatesFor: (user) => templatesForAccount(templates, user, ownerEmail),
+    renderer,
+    jobs,
+    mediaDir,
+    documents: cloudDocuments,
+  });
+  const accountDocuments = accountProjects({
+    dir: join(dataDir, 'projects'),
+    auth,
+    templatesFor: (user) => templatesForAccount(templates, user, ownerEmail),
+    repository: cloudDocuments,
+  });
+  const synchronization = cloudSync({
+    dir: join(dataDir, 'sync-uploads'),
+    auth,
+    projects,
+    db: database,
+    jobs,
+    mediaDir: mediaDir || join(dataDir, 'media'),
+  });
   const bots = await studioBots({
     dir: join(dataDir, 'auth'),
     auth,
     ownerEmail,
     sequences,
     projects,
-    localBotToken,
   });
-  const control =
-    mode === 'standalone' && process.env.SELF_HOSTED_ENABLED === 'true'
-      ? (await import('./byoc/control-plane.mjs')).createControlPlane({
-          dir: join(dataDir, 'control'),
-          auth,
-          ownerEmail,
-          distDir,
-        })
-      : null;
-  const controlServer = control ? await control : null;
   const backgrounds = clientBackgrounds({
     dir: join(dataDir, 'backgrounds'),
     auth,
@@ -190,10 +121,6 @@ export async function createApp({
     }
     return compositions;
   }
-  const versions =
-    mode === 'node'
-      ? await (await import('./byoc/template-versions.mjs')).templateVersions(dataDir)
-      : null;
   const files = await readdir(dataDir);
   for (const file of files.includes('library.json')
     ? ['library.json', ...files.filter((f) => /^client-[a-f0-9]{64}\.json$/.test(f))]
@@ -204,31 +131,6 @@ export async function createApp({
       for (const c of await inspect(t)) templates.set(c.id, c);
     } catch (e) {
       console.warn('Template illisible ignoré : ' + file + ' — ' + e.message);
-    }
-  }
-  if (versions) {
-    // Existing library files keep their IDs; old projects keep working.
-    for (const file of files.filter(
-      (f) => f === 'library.json' || /^client-[a-f0-9]{64}\.json$/.test(f),
-    )) {
-      const t = JSON.parse(await readFile(join(dataDir, file), 'utf8'));
-      await versions.save(t);
-    }
-    for (const t of await versions.load()) for (const c of await inspect(t)) templates.set(c.id, c);
-    try {
-      await (
-        await import('./byoc/template-versions.mjs')
-      ).installTemplateUpdates({
-        versions,
-        owner: ownerEmail,
-        inspect,
-        templates,
-        updatesDir: process.env.NODE_UPDATES_DIR,
-        keyFile: process.env.UPDATE_PUBLIC_KEY_FILE,
-        releaseVersion: process.env.NODE_RELEASE_VERSION,
-      });
-    } catch {
-      console.warn('Template update rejected; existing versions retained.');
     }
   }
   const server = createServer(async (req, res) => {
@@ -245,56 +147,20 @@ export async function createApp({
       const pathname = new URL(req.url, 'http://localhost').pathname;
       if (pathname.startsWith('/api/')) {
         await auth.refresh?.();
-        if (
-          templateLoader &&
-          (auth.user(req) || bots.user(req)) &&
-          (/^\/api\/(projects|hermes|exports|sequences)(\/|$)/.test(pathname) ||
-            pathname === '/api/montage-exports')
-        )
-          await refreshRemoteTemplates();
-        if (pathname === '/api/platform' && req.method === 'GET') return send(200, { cloud, mode });
+        if (pathname === '/api/platform' && req.method === 'GET')
+          return send(200, { cloud: true, mode: 'cloud' });
         if (authorization && (await authorization(req, res, pathname))) return;
         if (synchronization && (await synchronization.handle(req, res, pathname))) return;
         if (accountDocuments && (await accountDocuments(req, res, pathname))) return;
-        if (signaling && (await signaling(req, res, pathname))) return;
         if (pathname === '/api/deployment' && req.method === 'GET')
           return send(200, {
-            mode,
-            cloud,
-            renderLocation: cloud ? 'server' : desktop ? 'desktop' : 'server',
-            assistantMode: cloud ? 'external' : undefined,
-            desktop,
-            selfHosted: !!controlServer,
-            projectStorage: cloud
-              ? 'node'
-              : mode === 'standalone'
-                ? 'central'
-                : centralProjectRequest
-                  ? 'central'
-                  : 'node',
+            mode: 'cloud',
+            cloud: true,
+            renderLocation: 'server',
+            assistantMode: 'external',
+            projectStorage: 'cloud',
           });
         if (await downloads(req, res, pathname)) return;
-        if (controlServer && /^\/api\/(control|nodes|node)\//.test(pathname)) {
-          controlServer.emit('request', req, res);
-          return;
-        }
-        if (pathname.startsWith('/api/projects/motion-assets/')) {
-          if (!localFiles || !auth.user(req))
-            return send(403, { error: 'Connect the companion to read local motion assets.' });
-          if (!['GET', 'HEAD'].includes(req.method))
-            return send(405, { error: 'Method not allowed.' });
-          const name = decodeURIComponent(pathname.slice('/api/projects/motion-assets/'.length));
-          let file;
-          try {
-            file = await localFiles.motion(auth.user(req), name);
-          } catch (error) {
-            return send(error.code === 'ENOENT' ? 404 : error.status || 400, {
-              error: 'Local motion asset unavailable: ' + name,
-            });
-          }
-          await streamMedia(req, res, file, { type: mediaType(name), name });
-          return;
-        }
         if (projects && (await projects.handle(req, res, pathname))) return;
         if (req.method === 'GET' && pathname === '/api/health')
           return send(200, { ok: true, renderer: true });
@@ -325,15 +191,8 @@ export async function createApp({
           }
           return send(200, { templates: [...groups.values()] });
         }
-        if (req.headers.origin) {
-          let allowed = false;
-          try {
-            const origin = new URL(req.headers.origin);
-            allowed =
-              ['http:', 'https:'].includes(origin.protocol) && origin.host === req.headers.host;
-          } catch {}
-          if (!allowed) return send(403, { error: 'Origin not allowed.' });
-        }
+        if (req.headers.origin && !hasSameOrigin(req))
+          return send(403, { error: 'Origin not allowed.' });
         if (req.method === 'GET' && pathname === '/api/templates')
           return send(200, [...visibleTemplates.values()].map(publicTemplate));
         if (pathname === '/api/sequences' && req.method === 'GET')
@@ -397,7 +256,7 @@ export async function createApp({
           );
           if (
             !ids.length ||
-            ids.length > 3 ||
+            ids.length > 6 ||
             new Set(ids).size !== ids.length ||
             ids.some((id) => !jobs.has(id) || jobs.get(id).owner !== user)
           )
@@ -413,7 +272,7 @@ export async function createApp({
             archive(
               selected.map((j, i) => ({
                 path: j.file,
-                name: i + 1 + '-cavalry-' + (j.format || 'montage') + '.mp4',
+                name: i + 1 + '-cavalry-' + (j.format || 'montage') + '.' + outputExtension(j.format),
               })),
             ),
           );
@@ -434,28 +293,17 @@ export async function createApp({
               error: job.error,
             });
           if (job.status !== 'complete') return send(409, { error: 'Video not ready yet.' });
-          if (cloud) {
+          {
             await streamMedia(req, res, job.file, {
               type: job.format === 'zip' ? undefined : 'video',
-              name: 'cavalry-' + job.format + (job.format === 'zip' ? '.zip' : '.mp4'),
+              name: 'cavalry-' + job.format + '.' + outputExtension(job.format),
             });
             return;
           }
-          res.writeHead(200, {
-            'Content-Type': job.format === 'zip' ? 'application/zip' : 'video/mp4',
-            'Content-Disposition':
-              'attachment; filename="cavalry-' +
-              (job.format || 'montage') +
-              (job.format === 'zip' ? '.zip"' : '.mp4"'),
-          });
-          const stream = createReadStream(job.file);
-          stream.on('error', () => res.destroy());
-          stream.pipe(res);
-          return;
         }
         if (req.method === 'POST' && pathname === '/api/montage-exports') {
           const active = () => [...jobs.values()].filter((j) => j.status === 'rendering').length;
-          if (active() >= 3)
+          if (active() >= 6)
             return send(429, {
               error: 'Un export est déjà en cours. Réessayez après sa fin.',
             });
@@ -547,7 +395,7 @@ export async function createApp({
           const previous = [...templates.values()].find(
             (c) => (c.account || ownerEmail) === account,
           );
-          if (previous && !versions) t.id = previous.id.slice(0, 36);
+          if (previous) t.id = previous.id.slice(0, 36);
           const uploads = join(dataDir, 'uploads');
           await mkdir(uploads, { recursive: true });
           const uploaded = join(
@@ -585,13 +433,11 @@ export async function createApp({
                 : 'client-' + createHash('sha256').update(account).digest('hex') + '.json',
             ),
           );
-          if (versions) await versions.save(t);
-          else
-            for (const [id, c] of templates)
-              if ((c.account || ownerEmail) === account) {
-                templates.delete(id);
-                thumbnails.delete(id);
-              }
+          for (const [id, c] of templates)
+            if ((c.account || ownerEmail) === account) {
+              templates.delete(id);
+              thumbnails.delete(id);
+            }
           for (const c of compositions) templates.set(c.id, c);
           return send(201, {
             ...publicTemplate(compositions.find((c) => c.id === t.id) || compositions[0]),
@@ -609,20 +455,20 @@ export async function createApp({
             body.blocks.length > 50
           )
             throw new InputError('Choose 1–50 imported clips.');
-          if ([...jobs.values()].filter((j) => j.status === 'rendering').length >= 3)
+          if ([...jobs.values()].filter((j) => j.status === 'rendering').length >= 6)
             return send(429, {
-              error: 'Three exports are running. Try again when they finish.',
+              error: 'Six exports are running. Try again when they finish.',
             });
           const blocks = body.blocks.map((b) => {
             if (!b || Object.keys(b).some((k) => !['templateId', 'values', 'format'].includes(k)))
               throw new InputError('Clip parameter not allowed.');
             const t = visibleTemplates.get(b.templateId);
             if (!t) throw new InputError('The project contains an unavailable template.');
-            if (b.format !== undefined && !['landscape', 'portrait', 'square'].includes(b.format))
+            if (b.format !== undefined && !outputFormat(b.format))
               throw new InputError('Format not allowed.');
             return {
               ...t,
-              format: b.format,
+              format: outputFormat(b.format)?.resolution,
               values: customize(t, { values: b.values }).values,
             };
           });
@@ -632,14 +478,17 @@ export async function createApp({
             owner: user,
             name: body.name?.trim() || blocks[0].name,
             id: randomUUID(),
-            format: blocks[0].format,
+            format: body.blocks[0].format,
             status: 'rendering',
             progress: 0,
             created_at: new Date().toISOString(),
           };
           jobs.set(job.id, job);
           renderer
-            .export(blocks, job.id, (p) => (job.progress = p))
+            .export(blocks, job.id, (p) => (job.progress = p), {
+              alpha: outputFormat(job.format)?.alpha,
+              mov: outputFormat(job.format)?.alpha,
+            })
             .then((file) => {
               job.file = file;
               job.status = 'complete';
@@ -690,18 +539,12 @@ export async function createApp({
         });
     }
   });
-  if (templateLoader && localFiles) {
-    const sync = setInterval(() => void refreshRemoteTemplates().catch(() => {}), 30000);
-    sync.unref();
-    server.on('close', () => clearInterval(sync));
-  }
   server.exportFile = (owner, id) => exportFile(jobs, owner, id);
   server.activityFile = async (owner, id) =>
     exportFile(jobs, owner, id) || (await projects?.importFile(owner, id)) || null;
   server.drain = async () => {
     await synchronization?.drain();
     await projects?.drain();
-    await templateRefresh?.catch(() => {});
     await renderer.pending;
   };
   if (database?.end)
@@ -712,32 +555,6 @@ export async function createApp({
     server.on('close', () => {
       void server.drain().then(() => ownedDatabase.close());
     });
-  if (versions) {
-    let installing = false;
-    const tick = setInterval(async () => {
-      if (installing) return;
-      installing = true;
-      try {
-        await (
-          await import('./byoc/template-versions.mjs')
-        ).installTemplateUpdates({
-          versions,
-          owner: ownerEmail,
-          inspect,
-          templates,
-          updatesDir: process.env.NODE_UPDATES_DIR,
-          keyFile: process.env.UPDATE_PUBLIC_KEY_FILE,
-          releaseVersion: process.env.NODE_RELEASE_VERSION,
-        });
-      } catch {
-        console.warn('Template update rejected; existing versions retained.');
-      } finally {
-        installing = false;
-      }
-    }, 60000);
-    tick.unref();
-    server.on('close', () => clearInterval(tick));
-  }
   return server;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

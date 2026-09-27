@@ -1,16 +1,10 @@
 import { createContext } from 'react';
 export type Deployment = {
-  mode: 'standalone' | 'control-plane' | 'node' | 'cloud';
-  cloud?: boolean;
-  renderLocation?: 'server' | 'desktop';
+  mode: 'cloud';
+  cloud: true;
+  renderLocation?: 'server';
   assistantMode?: 'external';
-  selfHosted?: boolean;
   companion?: boolean;
-  desktop?: boolean;
-  browserCompanion?: boolean;
-  remoteCompanion?: boolean;
-  projectStorage?: 'central' | 'node';
+  projectStorage?: 'cloud';
 };
-export const DeploymentContext = createContext<Deployment>({
-  mode: 'standalone',
-});
+export const DeploymentContext = createContext<Deployment>({ mode: 'cloud', cloud: true });

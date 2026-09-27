@@ -1,15 +1,18 @@
 import { open } from 'node:fs/promises';
-import { mediaSignature } from './byoc/upload.mjs';
+import { mediaSignature } from './upload.mjs';
 
 // Authentication and path ownership are checked by the caller. The same
-// range response is used for timeline media, motion assets and local rendering.
+// range response is used for authenticated media and server rendering.
 export async function streamMedia(req, res, path, { type, name } = {}) {
   const file = await open(path, 'r');
   try {
     const size = (await file.stat()).size,
       head = Buffer.alloc(32);
     await file.read(head, 0, 32, 0);
-    const mime = type ? mediaSignature(head, type) : 'application/octet-stream';
+    const detected = type ? mediaSignature(head, type) : 'application/octet-stream';
+    const mime = detected === 'video/mp4' && /\.mov$/i.test(name || '')
+      ? 'video/quicktime'
+      : detected;
     let start = 0,
       end = size - 1;
     const range = req.headers.range;
@@ -59,3 +62,26 @@ export async function streamMedia(req, res, path, { type, name } = {}) {
     throw error;
   }
 }
+
+export const mediaType = (name) =>
+  /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(name)
+    ? 'image'
+    : /\.(mp4|mov|webm|m4v|avi)$/i.test(name)
+      ? 'video'
+      : /\.(mp3|wav|m4a|aac|flac|ogg|opus)$/i.test(name)
+        ? 'music'
+        : null;
+
+export const fileLabel = (value) => {
+  let name = String(value || '')
+    .replace(/[<>:"/\\|?*]/g, '_')
+    .split('')
+    .map((character) => (character.charCodeAt(0) < 32 ? '_' : character))
+    .join('')
+    .trim()
+    .replace(/[. ]+$/, '')
+    .slice(0, 100);
+  if (!name) name = 'Project';
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) name = 'Project ' + name;
+  return name.slice(0, 100).replace(/[. ]+$/, '');
+};

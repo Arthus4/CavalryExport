@@ -25,7 +25,7 @@ for (const file of [
   'desktop/explorer-folder.mjs',
   'desktop/icon.png',
   'server/central-login.mjs',
-  'server/byoc/http.mjs',
+  'server/http.mjs',
   'src/design-system.css',
   'src/notifications.css',
   'src/brand-mark.svg',
@@ -45,7 +45,7 @@ await writeFile(
       private: true,
       type: 'module',
       main: 'desktop/cloud-main.mjs',
-      description: 'Cavalry Export cloud companion',
+      description: 'CavalryExport Desktop file synchronization',
       author: 'Cavalry',
     },
     null,
@@ -58,7 +58,7 @@ const outputs = await build({
   targets: Platform.WINDOWS.createTarget([dirOnly ? 'dir' : 'nsis'], Arch.x64),
   config: {
     appId: 'app.cavalry.studio',
-    productName: 'Cavalry Export',
+    productName: 'CavalryExport Desktop',
     electronVersion: pkg.devDependencies.electron,
     directories: { app: payload, output: join(stage, 'out') },
     npmRebuild: false,
@@ -87,7 +87,7 @@ const outputs = await build({
   },
 });
 if (dirOnly) {
-  console.log('Prepared cloud companion: ' + join(stage, 'out/win-unpacked/Cavalry.exe'));
+  console.log('Prepared CavalryExport Desktop: ' + join(stage, 'out/win-unpacked/Cavalry.exe'));
   process.exit(0);
 }
 const file = outputs.find((p) => p.endsWith(artifactName));

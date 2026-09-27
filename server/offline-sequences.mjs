@@ -40,7 +40,7 @@ export const sequenceTools = [
   {
     name: 'export_status',
     description:
-      'Read status for render_project, render_template_variants, create_export_zip or export_sequence. When complete, use send_export_telegram for requested Telegram delivery if available. downloadPath is a protected relative MP4/ZIP path requiring this MCP origin and Bearer authorization; it is not evidence of delivery. Poll telegram_delivery_status after sending.',
+      'Read status for render_project, render_template_variants, create_export_zip or export_sequence. When complete, use send_export_telegram for requested Telegram delivery if available. downloadPath is a protected relative MP4/MOV/ZIP path requiring this MCP origin and Bearer authorization; it is not evidence of delivery. Poll telegram_delivery_status after sending.',
     annotations: { readOnlyHint: true },
     inputSchema: {
       ...schema({ jobId: { type: 'string' } }),

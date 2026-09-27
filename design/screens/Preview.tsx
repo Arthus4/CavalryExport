@@ -26,7 +26,7 @@ export default function Preview({
         logout: () => go('cavalry/sign-in'),
       }}
     >
-      <DeploymentContext.Provider value={studio ? { mode: 'standalone' } : deployment}>
+      <DeploymentContext.Provider value={studio ? { mode: 'cloud', cloud: true } : deployment}>
         <CatalogProvider>{children}</CatalogProvider>
       </DeploymentContext.Provider>
     </AccountContext.Provider>

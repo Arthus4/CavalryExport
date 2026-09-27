@@ -1,11 +1,12 @@
-import { mkdir, readFile, writeFile, rename, open, stat, readdir } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rename, open, stat, readdir, rm } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { join, extname } from 'node:path';
-import { body, send, origin, hash, id, text, HttpError } from './byoc/http.mjs';
-import { mediaSignature } from './byoc/upload.mjs';
-import { mediaType } from './local-files.mjs';
-import { fileLabel } from './project-folders.mjs';
+import { body, send, origin, hash, id, text, HttpError } from './http.mjs';
+import { mediaSignature } from './upload.mjs';
+import { mediaType } from './media-file.mjs';
+import { fileLabel } from './media-file.mjs';
+import { outputExtension } from './export-format.mjs';
 import { inspectMedia } from './montage-export.mjs';
 
 const maxFile = 250_000_000,
@@ -42,6 +43,7 @@ export function cloudSync({ dir, auth, projects, db, jobs, mediaDir }) {
     }
   }
   async function manifest(owner, includeTrash = false) {
+    const organization = await readOrganization(owner);
     const trash = await readTrash(owner);
     const documents = await projects.repo.list(owner),
       byId = new Map(documents.map((p) => [p.id, p]));
@@ -84,7 +86,7 @@ export function cloudSync({ dir, auth, projects, db, jobs, mediaDir }) {
         fingerprints.set(key, sha256);
       }
       const project = byId.get(job.project_id),
-        extension = job.format === 'zip' ? '.zip' : '.mp4';
+        extension = '.' + outputExtension(job.format);
       files.push({
         id: job.id,
         name: (job.name || job.project_name || 'Export') + extension,
@@ -102,15 +104,17 @@ export function cloudSync({ dir, auth, projects, db, jobs, mediaDir }) {
       });
     }
     return {
+      folders: organization.folders,
       ignoredPaths: files
         .filter((file) => trash[file.kind + ':' + file.id])
         .map((file) => file.path),
       files: files
-        .map((file) => ({ ...file, trashedAt: trash[file.kind + ':' + file.id] || null }))
+        .map((file) => ({ ...file, folderId: organization.files[file.kind + ':' + file.id] || '', trashedAt: trash[file.kind + ':' + file.id] || null }))
         .filter((file) => includeTrash || !file.trashedAt),
       projects: documents.map((p) => ({
         id: p.id,
         name: p.name,
+        folderId: organization.projects?.[p.id] || '',
         path: 'Projects/' + label(p.name, p.id) + '/Medias',
       })),
       limits: { maxFile, maxChunk, maxBytes: 10_000_000_000 },
@@ -121,6 +125,14 @@ export function cloudSync({ dir, auth, projects, db, jobs, mediaDir }) {
           .reduce((sum, file) => sum + file.size, 0),
       },
     };
+  }
+  async function readOrganization(owner) {
+    try {
+      return JSON.parse(await readFile(join(ownerDir(owner), 'organization.json'), 'utf8'));
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      return { folders: [], files: {}, projects: {} };
+    }
   }
   async function upload(owner, req, res, uploadId) {
     const folder = ownerDir(owner);
@@ -304,7 +316,87 @@ export function cloudSync({ dir, auth, projects, db, jobs, mediaDir }) {
           send(res, 200, await manifest(owner));
         else if (path === '/api/cloud/files' && req.method === 'GET')
           send(res, 200, await manifest(owner, true));
-        else if (/^\/api\/cloud\/files\/(media|render)\/[a-f0-9-]{36}$/.test(path)) {
+        else if (path === '/api/cloud/organization' && req.method === 'POST') {
+          const value = await body(req, 16384);
+          await serial(owner, async () => {
+            const organization = await readOrganization(owner);
+            if (value.action === 'create' || value.action === 'rename') {
+              const name = typeof value.name === 'string' ? value.name.trim() : '';
+              if (!name || name.length > 80 || /[\x00-\x1f/\\]/.test(name))
+                throw new HttpError(400, 'Choose a folder name of 1–80 characters.');
+              if (organization.folders.some((folder) => folder.id !== value.id && folder.name.toLowerCase() === name.toLowerCase()))
+                throw new HttpError(409, 'A folder with this name already exists.');
+              if (value.action === 'create') organization.folders.push({ id: randomUUID(), name });
+              else {
+                const folder = organization.folders.find((folder) => folder.id === value.id);
+                if (!folder) throw new HttpError(404, 'Folder not found.');
+                folder.name = name;
+              }
+            } else if (value.action === 'move') {
+              if (value.folderId !== '' && !organization.folders.some((folder) => folder.id === value.folderId))
+                throw new HttpError(404, 'Folder not found.');
+              const available = new Set((await manifest(owner)).files.map((file) => file.kind + ':' + file.id));
+              if (!Array.isArray(value.files) || !value.files.length || value.files.length > 500 || value.files.some((key) => !available.has(key)))
+                throw new HttpError(400, 'Invalid file selection.');
+              for (const key of value.files) organization.files[key] = value.folderId;
+            } else if (value.action === 'move-projects') {
+              if (value.folderId !== '' && !organization.folders.some((folder) => folder.id === value.folderId))
+                throw new HttpError(404, 'Folder not found.');
+              const available = new Set((await projects.repo.list(owner)).map((project) => project.id));
+              if (!Array.isArray(value.projects) || !value.projects.length || value.projects.length > 500 || value.projects.some((projectId) => !available.has(projectId)))
+                throw new HttpError(400, 'Invalid project selection.');
+              organization.projects ||= {};
+              for (const projectId of value.projects) {
+                if (value.folderId) organization.projects[projectId] = value.folderId;
+                else delete organization.projects[projectId];
+              }
+            } else if (value.action === 'delete') {
+              const index = organization.folders.findIndex((folder) => folder.id === value.id);
+              if (index < 0) throw new HttpError(404, 'Folder not found.');
+              organization.folders.splice(index, 1);
+              for (const key of Object.keys(organization.files))
+                if (organization.files[key] === value.id) delete organization.files[key];
+              for (const key of Object.keys(organization.projects || {}))
+                if (organization.projects[key] === value.id) delete organization.projects[key];
+            } else throw new HttpError(400, 'Unknown folder action.');
+            await mkdir(ownerDir(owner), { recursive: true, mode: 0o700 });
+            const target = join(ownerDir(owner), 'organization.json');
+            await writeFile(target + '.pending', JSON.stringify(organization), { mode: 0o600 });
+            await rename(target + '.pending', target);
+            send(res, 200, organization);
+          });
+        }
+        else if (path === '/api/cloud/trash' && req.method === 'DELETE') {
+          await serial(owner, async () => {
+            const trash = await readTrash(owner);
+            const files = (await manifest(owner, true)).files.filter((file) => file.trashedAt);
+            for (const file of files) {
+              if (file.kind === 'media') {
+                await db.query(
+                  'DELETE FROM cavalry_assets WHERE owner=$1 AND project_id=$2 AND id=$3',
+                  [owner, file.projectId, file.id],
+                );
+                await rm(assetFile(owner, file.projectId, file.id), { force: true });
+              } else {
+                const job = jobs.get(file.id);
+                if (job?.owner === owner && job.status === 'complete' && job.file) {
+                  await rm(job.file, { force: true });
+                  jobs.delete(file.id);
+                  await db.query('DELETE FROM cavalry_jobs WHERE owner=$1 AND id=$2', [
+                    owner,
+                    file.id,
+                  ]);
+                }
+              }
+              delete trash[file.kind + ':' + file.id];
+            }
+            await mkdir(ownerDir(owner), { recursive: true, mode: 0o700 });
+            const target = join(ownerDir(owner), 'trash.json');
+            await writeFile(target + '.pending', JSON.stringify(trash), { mode: 0o600 });
+            await rename(target + '.pending', target);
+            send(res, 200, { deleted: files.length });
+          });
+        } else if (/^\/api\/cloud\/files\/(media|render)\/[a-f0-9-]{36}$/.test(path)) {
           if (!['DELETE', 'POST'].includes(req.method))
             throw new HttpError(405, 'Method not allowed.');
           const [, , , , kind, fileId] = path.split('/');

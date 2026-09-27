@@ -1,15 +1,3 @@
-export const meta = {
-  title: 'Companion unavailable',
-  viewport: 'mobile',
-  description:
-    'Companion unavailable — écran existant avec données fictives, sans accès au compte.',
-};
-import CompanionUnavailable from '../../../src/CompanionUnavailable';
-import Preview from '../../screens/Preview';
-export default function Frame() {
-  return (
-    <Preview>
-      <CompanionUnavailable message="Cannot reach Cavalry Export. Open the latest version and allow local network access in your browser." />
-    </Preview>
-  );
-}
+export const meta = { title: 'Server unavailable', viewport: 'mobile', description: 'CavalryExport Desktop attend le serveur cloud, sans rendu local.' };
+import DesktopLoading from '../../../src/DesktopLoading';
+export default function Frame() { return <DesktopLoading error message='The server is unavailable. Please try again.' />; }

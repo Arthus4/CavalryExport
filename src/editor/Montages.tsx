@@ -2,20 +2,14 @@ import Toast from '../Toast';
 import Dialog from '../templates/Dialog';
 import I from './Icons';
 import ProjectBar from './ProjectBar';
-import {
-  readNodeProject,
-  listNodeProjects,
-  nodeRevision,
-  rememberNodeProject,
-} from './nodeProjectStore';
+import { readProject, listProjects, projectRevision, rememberProject } from './projectStore';
 import ProjectHome from '../workspace/ProjectHome';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   loadProjects,
   saveProject,
   deleteProject,
   getProjectScope,
-  usesServerStorage,
   projectCompositions,
   compositionTimeline,
   type Project,
@@ -26,7 +20,7 @@ import ExportDialog, { type ExportOptions } from '../templates/ExportDialog';
 import { projectExport } from '../templates/projectExport';
 import { useCatalog } from '../templates/Catalog';
 import type { Composition } from './types';
-const BatchPage = lazy(() => import('../batch/BatchPage'));
+import BatchPage, { type StudioBatch } from '../batch/BatchPage';
 
 const blank = (name: string): Project => ({
   id: crypto.randomUUID(),
@@ -44,13 +38,28 @@ const blank = (name: string): Project => ({
 export default function Montages({
   children,
 }: {
-  children: (project: Project, onChange: (project: Project) => void, bar: ReactNode) => ReactNode;
+  children: (
+    project: Project,
+    onChange: (project: Project) => void,
+    bar: (tabs: ReactNode) => ReactNode,
+    active: boolean,
+    batch: StudioBatch,
+  ) => ReactNode;
 }) {
   const { library } = useCatalog();
+  const studio = useRef<HTMLElement>(null);
   const [home, setHome] = useState(true),
     [openIds, setOpenIds] = useState<string[]>([]);
   const [batchOpen, setBatchOpen] = useState(false),
     [batchVisited, setBatchVisited] = useState(false);
+  const [closedCompositions, setClosedCompositions] = useState<Record<string, string[]>>({});
+  const [homeView, setHomeView] = useState<'home' | 'projects' | 'files' | 'trash'>('home');
+  useEffect(() => {
+    if (home || batchOpen)
+      studio.current
+        ?.querySelectorAll<HTMLMediaElement>('audio, video')
+        .forEach((media) => media.pause());
+  }, [home, batchOpen]);
   const [exportOptions, setExportOptions] = useState<Record<string, ExportOptions>>({});
   const [exportMode, setExportMode] = useState<'project' | 'batch'>('batch');
   const [projects, setProjects] = useState<Project[]>([]),
@@ -62,7 +71,7 @@ export default function Montages({
     saved = useRef<Project | null>(null),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     queue = useRef(Promise.resolve());
-  const [trashTarget, setTrashTarget] = useState<Project | null>(null);
+  const [trashTarget, setTrashTarget] = useState<Project[] | null>(null);
   const deleting = useRef(false),
     tabsRef = useRef<HTMLDivElement>(null);
   const [renaming, setRenaming] = useState<{
@@ -125,7 +134,6 @@ export default function Montages({
     };
   }, [load, scope]);
   useEffect(() => {
-    if (!usesServerStorage()) return;
     let stopped = false,
       running = false;
     const refresh = async () => {
@@ -135,12 +143,12 @@ export default function Montages({
       try {
         // Reading remote revisions must not advance the save baseline until
         // these changes are accepted. Otherwise an edit can overwrite a peer.
-        const list = await listNodeProjects(scope, false);
+        const list = await listProjects(scope, false);
         if (stopped || pending.current !== current || saved.current !== current || deleting.current)
           return;
         const next = list.find((p) => p.id === active);
-        const changed = next && next.remoteRevision !== nodeRevision(scope, active);
-        for (const project of list) rememberNodeProject(scope, project);
+        const changed = next && next.remoteRevision !== projectRevision(scope, active);
+        for (const project of list) rememberProject(scope, project);
         if (active && !next) {
           pending.current = null;
           saved.current = null;
@@ -216,22 +224,23 @@ export default function Montages({
   }, [persist]);
   async function select(id: string) {
     if (busy || (id === active && !home && !batchOpen)) return;
+    if (id === active && pending.current?.id === id) {
+      setHome(false);
+      return;
+    }
     setBusy(true);
     try {
       await persist();
       if (pending.current !== saved.current) return;
-      const project = usesServerStorage()
-        ? await readNodeProject(id)
-        : projects.find((p) => p.id === id);
+      const project = await readProject(id);
       if (!project) return;
-      if (usesServerStorage()) rememberNodeProject(scope, project);
+      rememberProject(scope, project);
       setProjects((list) => list.map((p) => (p.id === id ? project : p)));
       pending.current = project;
       saved.current = project;
       setOpenIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
       setActive(id);
       setHome(false);
-      setBatchOpen(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not open the project.');
     } finally {
@@ -260,7 +269,6 @@ export default function Montages({
       setOpenIds((ids) => [...ids, project.id]);
       setActive(project.id);
       setHome(false);
-      setBatchOpen(false);
     } catch {
       setError('Could not save the new project.');
     } finally {
@@ -290,60 +298,78 @@ export default function Montages({
       setBusy(false);
     }
   }
-  function removeProject(id: string) {
-    if (!busy) setTrashTarget(projects.find((p) => p.id === id) ?? null);
+  function removeProjects(ids: string[]) {
+    if (busy) return;
+    const targets = projects.filter((project) => ids.includes(project.id));
+    if (targets.length) {
+      setError('');
+      setTrashTarget(targets);
+    }
   }
-  async function confirmTrash() {
-    if (!trashTarget || busy || deleting.current) return;
-    const id = trashTarget.id;
+  async function confirmTrash(targets = trashTarget) {
+    if (!targets?.length || busy || deleting.current) return false;
+    const removed = new Set<string>();
     deleting.current = true;
     setBusy(true);
     clearTimeout(timer.current);
     try {
       await queue.current.catch(() => {});
-      if (pending.current?.id === id && pending.current !== saved.current) {
+      if (
+        pending.current &&
+        targets.some((target) => target.id === pending.current?.id) &&
+        pending.current !== saved.current
+      ) {
         await saveProject(pending.current, scope);
         saved.current = pending.current;
       }
-      await deleteProject(id, scope);
-      setTrashTarget(null);
-      const remaining = openIds.filter((x) => x !== id);
-      if (pending.current?.id === id) {
-        const next =
-          projects.find(
-            (p) => p.id === remaining[Math.min(openIds.indexOf(id), remaining.length - 1)],
-          ) ?? null;
-        pending.current = next;
-        saved.current = next;
-        setActive(next?.id ?? '');
-        if (!next) setHome(true);
+      for (const target of targets) {
+        await deleteProject(target.id, scope);
+        removed.add(target.id);
       }
-      setProjects((list) => list.filter((p) => p.id !== id));
-      setOpenIds(remaining);
+      setTrashTarget(null);
       setError('');
       setStatus('Saved');
+      return true;
     } catch {
-      setError('Could not delete the project. It has been kept.');
+      if (trashTarget) setTrashTarget(targets.filter((target) => !removed.has(target.id)));
+      setError('Could not move every selected project to Trash. The remaining projects were kept.');
+      return false;
     } finally {
+      if (removed.size) {
+        const remaining = openIds.filter((id) => !removed.has(id));
+        if (pending.current && removed.has(pending.current.id)) {
+          const next = projects.find((project) => project.id === remaining[0]) ?? null;
+          pending.current = next;
+          saved.current = next;
+          setActive(next?.id ?? '');
+          if (!next) setHome(true);
+        }
+        setProjects((list) => list.filter((project) => !removed.has(project.id)));
+        window.dispatchEvent(new Event('cloud-projects-changed'));
+        setOpenIds(remaining);
+      }
       deleting.current = false;
       setBusy(false);
     }
   }
-  const goHome = () => {
+  const navigate = (view: 'home' | 'projects' | 'files' | 'trash') => {
     void persist()
       .then(() => {
         if (pending.current === saved.current) {
+          setHomeView(view);
           setHome(true);
           setBatchOpen(false);
         }
       })
       .catch(() => {});
   };
+  const goHome = () => navigate('home');
   const openBatch = () => {
     if (busy) return;
     void persist()
       .then(() => {
         if (pending.current !== saved.current) return;
+        setExportMode('batch');
         if (saved.current) {
           const project = saved.current;
           const options = projectExport(project, library);
@@ -408,6 +434,10 @@ export default function Montages({
         compositions.push(target);
       }
       if (!target) return;
+      setClosedCompositions((previous) => ({
+        ...previous,
+        [current.id]: (previous[current.id] ?? []).filter((closed) => closed !== target.id),
+      }));
       changed({
         ...current,
         ...compositionTimeline(target),
@@ -524,6 +554,8 @@ export default function Montages({
     active,
     busy,
     save: persist,
+    navigate,
+    openBatch,
     openExport: (comp: Composition | null = null) => {
       if (!saved.current || pending.current !== saved.current) return;
       const options = projectExport(saved.current, library, comp);
@@ -538,17 +570,102 @@ export default function Montages({
     rename,
     compositions: project ? projectCompositions(project) : [],
     activeComposition: project?.activeCompositionId || project?.id || '',
+    closedCompositionIds: closedCompositions[active] ?? [],
+    closeComposition: async (id: string) => {
+      if (busy || !project) return;
+      const open = projectCompositions(project).filter(
+        (item) => !(closedCompositions[active] ?? []).includes(item.id),
+      );
+      const remaining = open.filter((item) => item.id !== id);
+      if (!remaining.length) {
+        goHome();
+        return;
+      }
+      if (id === (project.activeCompositionId || project.id)) {
+        const next =
+          remaining[
+            Math.min(
+              open.findIndex((item) => item.id === id),
+              remaining.length - 1,
+            )
+          ];
+        await selectComposition(next.id);
+        if (pending.current?.activeCompositionId !== next.id) return;
+      }
+      setClosedCompositions((previous) => ({
+        ...previous,
+        [active]: [...(previous[active] ?? []), id],
+      }));
+    },
+    renameComposition: (id: string, name: string) => {
+      if (!pending.current || busy || !name.trim()) return;
+      const current = pending.current;
+      changed({
+        ...current,
+        compositions: projectCompositions(current).map((composition) =>
+          composition.id === id ? { ...composition, name: name.trim().slice(0, 80) } : composition,
+        ),
+        updatedAt: Date.now(),
+      });
+    },
     createComposition: () => void selectComposition(),
     openComposition: (id: string) => void selectComposition(id),
     deleteComposition: (id: string) => void removeCompositions([id]),
     deleteCompositions: (ids: string[]) => void removeCompositions(ids),
     duplicateCompositions: (ids: string[]) => void duplicateCompositions(ids),
     reorderCompositions: (ids: string[]) => void reorderCompositions(ids),
+    assetGroups: project?.assetGroups ?? [],
+    assetGroupIds: project?.assetGroupIds ?? {},
+    createAssetGroup: (name: string) => {
+      if (!pending.current || busy || !name.trim()) return;
+      const current = pending.current;
+      if ((current.assetGroups?.length ?? 0) >= 50) return;
+      changed({
+        ...current,
+        assetGroups: [
+          ...(current.assetGroups ?? []),
+          { id: crypto.randomUUID(), name: name.trim().slice(0, 48) },
+        ],
+        updatedAt: Date.now(),
+      });
+    },
+    renameAssetGroup: (id: string, name: string) => {
+      if (!pending.current || busy || !name.trim()) return;
+      const current = pending.current;
+      changed({
+        ...current,
+        assetGroups: (current.assetGroups ?? []).map((group) =>
+          group.id === id ? { ...group, name: name.trim().slice(0, 48) } : group,
+        ),
+        updatedAt: Date.now(),
+      });
+    },
+    deleteAssetGroup: (id: string) => {
+      if (!pending.current || busy) return;
+      const current = pending.current;
+      changed({
+        ...current,
+        assetGroups: (current.assetGroups ?? []).filter((group) => group.id !== id),
+        assetGroupIds: Object.fromEntries(
+          Object.entries(current.assetGroupIds ?? {}).filter(([, groupId]) => groupId !== id),
+        ),
+        updatedAt: Date.now(),
+      });
+    },
+    assignAssetGroup: (assetId: string, groupId: string | null) => {
+      if (!pending.current || busy) return;
+      const current = pending.current;
+      if (groupId && !(current.assetGroups ?? []).some((group) => group.id === groupId)) return;
+      const next = { ...current.assetGroupIds };
+      if (groupId) next[assetId] = groupId;
+      else delete next[assetId];
+      changed({ ...current, assetGroupIds: next, updatedAt: Date.now() });
+    },
   };
-  const bar = (
+  const bar = (workspaceTabs: ReactNode) => (
     <ProjectBar
       busy={busy}
-      status={batchOpen ? 'Draft' : status}
+      workspaceTabs={workspaceTabs}
       tabsRef={tabsRef}
       onHome={goHome}
       onCreate={() => void create()}
@@ -560,7 +677,7 @@ export default function Montages({
           <div
             key={p.id}
             className="montage-tab-item"
-            data-active={!batchOpen && p.id === active}
+            data-active={p.id === active}
             draggable={!busy && !renaming}
             onDragStart={(e) => {
               e.dataTransfer.setData('application/x-studio-tab', p.id);
@@ -612,7 +729,7 @@ export default function Montages({
             ) : (
               <button
                 className="montage-tab"
-                aria-pressed={!batchOpen && p.id === active}
+                aria-pressed={p.id === active}
                 disabled={busy}
                 title={p.name + ' · Double-click to rename'}
                 onClick={() => void select(p.id)}
@@ -636,7 +753,7 @@ export default function Montages({
                 {p.name}
               </button>
             )}
-            {!batchOpen && p.id === active ? (
+            {p.id === active ? (
               <ProjectTabMenu
                 id={p.id}
                 name={p.name}
@@ -645,7 +762,7 @@ export default function Montages({
                 onSave={() => void persist().catch(() => {})}
                 onDuplicate={() => void create(true)}
                 onClose={() => void closeProject(p.id)}
-                onDelete={() => void removeProject(p.id)}
+                onDelete={() => removeProjects([p.id])}
               />
             ) : (
               <button
@@ -660,18 +777,6 @@ export default function Montages({
             )}
           </div>
         ))}
-      {batchVisited && (
-        <div className="montage-tab-item" data-active={batchOpen}>
-          <button
-            className="montage-tab"
-            aria-pressed={batchOpen}
-            disabled={busy}
-            onClick={openBatch}
-          >
-            Export
-          </button>
-        </div>
-      )}
     </ProjectBar>
   );
   if (status === 'Loading…')
@@ -686,8 +791,13 @@ export default function Montages({
       {trashTarget && (
         <Dialog title="Move to Trash?" busy={busy} onClose={() => setTrashTarget(null)}>
           <div className="project-trash-confirm">
-            <p className="project-trash-name" title={trashTarget.name}>
-              {trashTarget.name}
+            <p
+              className="project-trash-name"
+              title={trashTarget.map((project) => project.name).join(', ')}
+            >
+              {trashTarget.length === 1
+                ? trashTarget[0].name
+                : trashTarget.length + ' projects selected'}
             </p>
             <small>Restore within 30 days. Original media is kept.</small>
             {error && <p role="alert">{error}</p>}
@@ -704,39 +814,69 @@ export default function Montages({
       )}
       <div className="workspace-page">
         {error && <Toast message={error} onDismiss={() => setError('')} />}
-        {batchVisited && (
-          <div hidden={!batchOpen}>
-            <Suspense fallback={<div className="workspace-loading">Opening Export…</div>}>
-              <BatchPage
-                active={batchOpen}
-                workspaceBar={bar}
-                mode={exportMode}
-                onMode={setExportMode}
-                projectName={exportOptions[active]?.sequence?.name}
-                projectExport={Object.entries(exportOptions).map(([id, options]) => (
-                  <div key={id} hidden={id !== active}>
-                    <ExportDialog {...options} embedded onClose={() => setBatchOpen(false)} />
-                  </div>
-                ))}
-              />
-            </Suspense>
-          </div>
+        {(project || batchVisited) && (
+          <BatchPage
+            active={batchOpen}
+            renderWorkspace={
+              project
+                ? (view) => (
+                    <section
+                      ref={studio}
+                      className="workspace-studio"
+                      aria-label="Editing studio"
+                      hidden={home && !batchOpen}
+                    >
+                      {children(project, changed, bar, !home || batchOpen, {
+                        ...view,
+                        active: batchOpen,
+                        mode: exportMode,
+                        onStudio: () => {
+                          setHome(false);
+                          setBatchOpen(false);
+                        },
+                      })}
+                    </section>
+                  )
+                : undefined
+            }
+            workspaceBar={bar}
+            onNavigate={(view) => {
+              setHomeView(view);
+              setHome(true);
+              setBatchOpen(false);
+            }}
+            onStudio={() => {
+              if (active) {
+                setHome(false);
+                setBatchOpen(false);
+              } else void create();
+            }}
+            onBatch={openBatch}
+            mode={exportMode}
+            projectName={project?.name}
+            project={project}
+            projectExport={Object.entries(exportOptions).map(([id, options]) => (
+              <div key={id} hidden={id !== active}>
+                <ExportDialog {...options} embedded onClose={() => setBatchOpen(false)} />
+              </div>
+            ))}
+          />
         )}
-        {batchOpen ? null : home || !project ? (
+        {!batchOpen && (home || !project) && (
           <ProjectHome
             projects={projects}
             busy={busy}
             onOpen={(id) => void select(id)}
             onCreate={() => void create()}
             onBatch={openBatch}
-            onDelete={(id) => void removeProject(id)}
+            onDelete={(id) => removeProjects([id])}
+            onDeleteMany={removeProjects}
+            onTrashProjects={(ids) => confirmTrash(projects.filter((item) => ids.includes(item.id)))}
             onRestored={load}
             workspaceBar={bar}
+            view={homeView}
+            onViewChange={setHomeView}
           />
-        ) : (
-          <section className="workspace-studio" aria-label="Editing studio">
-            {children(project, changed, bar)}
-          </section>
         )}
       </div>
     </WorkspaceContext.Provider>

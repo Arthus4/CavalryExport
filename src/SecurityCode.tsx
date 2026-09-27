@@ -45,7 +45,10 @@ export default function SecurityCode({
           }
           onPaste={(event) => {
             event.preventDefault();
-            onChange(event.clipboardData.getData('text'));
+            const digits = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+            digits.split('').forEach((_, index) =>
+              window.setTimeout(() => onChange(digits.slice(0, index + 1)), index * 55),
+            );
           }}
         />
         <div className="security-code-slots" aria-hidden="true">
@@ -53,6 +56,7 @@ export default function SecurityCode({
             <span
               key={index}
               data-digit={index}
+              data-filled={value[index] ? 'true' : undefined}
               data-selected={
                 index >= Math.min(selection.start, 5) &&
                 index <= Math.max(selection.start, selection.end - 1)

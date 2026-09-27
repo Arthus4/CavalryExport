@@ -111,3 +111,7 @@ La barre de projets du Studio est composée par `ProjectBar` : identité, retour
 ## Références UI actives
 
 Appliquer le langage de l’interface fournie à toute la plateforme : surfaces grises neutres, barres compactes, séparateurs fins et navigation hiérarchisée. Accent exact prélevé dans les deux captures : #A7F175 ; bouton secondaire #E0DCD6. Texte sombre sur ces boutons, rayon d’action 12 px ; les outils denses conservent le rayon de contrôle. Le mode clair emploie un vert foncé pour les liens et le focus. Accueil : identité et actions sur la première ligne, navigation sur une seconde ligne pleine largeur. Studio et Export conservent leurs onglets de projets.
+
+Les contours de focus sont désormais gris neutres (`--color-focus: var(--color-text-muted)`) dans les deux thèmes, conformément à la demande utilisateur. Ne pas réintroduire de contours verts sur les champs, boutons ou poignées. Les remplissages verts des actions et sélections restent distincts du focus.
+
+Icônes d’interface : Phosphor Icons via @phosphor-icons/react et src/editor/Icons.tsx, poids regular et taille 16 px. Conserver les logos, formes d’onde et graphiques fonctionnels ; ne plus ajouter de Font Awesome ou de pictogrammes SVG locaux. Les cases cochées ne changent pas au survol.

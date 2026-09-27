@@ -1,7 +1,7 @@
 import Dialog from '../templates/Dialog';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Composition } from '../editor/types';
-import { api } from '../templates/Catalog';
+import { api } from '../api';
 type Metadata = {
   width: number;
   height: number;

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { studioCommand } from '../../src/editor/studioCommands';
+import { studioCommand } from '../../shared/studioCommands';
 import type { Project } from '../../src/editor/projectStore';
 test('shared media commands preserve offsets and reject unknown fields', () => {
   const p: Project = {

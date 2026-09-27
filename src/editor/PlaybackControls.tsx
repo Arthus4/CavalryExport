@@ -66,7 +66,6 @@ export default function PlayControls({
   onTogglePlay,
   onRewind,
   onToggleLoop,
-  onZoom,
   onZoomFit,
   compact = false,
   tools,
@@ -89,9 +88,6 @@ export default function PlayControls({
   onZoom: (z: number) => void;
   onZoomFit: () => void;
 }) {
-  const steps = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
-  const smaller = [...steps].reverse().find((z) => z < zoom),
-    larger = steps.find((z) => z > zoom);
   return (
     <div
       className={
@@ -150,28 +146,12 @@ export default function PlayControls({
       {!compact && (
         <div className="player-zoom" aria-label="Échelle du viewport">
           <button
-            className="player-icon"
-            aria-label="Zoom out"
-            disabled={smaller === undefined}
-            onClick={() => smaller !== undefined && onZoom(smaller)}
-          >
-            −
-          </button>
-          <button
             className="player-percent"
             title="Fit to window"
             aria-label="Fit composition to window"
             onClick={onZoomFit}
           >
             {Math.round(zoom * 100)}%
-          </button>
-          <button
-            className="player-icon"
-            aria-label="Zoom in"
-            disabled={larger === undefined}
-            onClick={() => larger !== undefined && onZoom(larger)}
-          >
-            +
           </button>
         </div>
       )}

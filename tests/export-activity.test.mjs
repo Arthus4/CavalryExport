@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
-import { migrate } from '../server/byoc/postgres.mjs';
+import { migrate } from '../server/database.mjs';
 import { createApp } from '../server/index.mjs';
 import { exportActivity, exportFile } from '../server/export-activity.mjs';
 
@@ -35,7 +35,6 @@ test('export activity and file reveal isolate accounts and retain interrupted re
     server = await createApp({
       dataDir: dir,
       database: db,
-      mode: 'node',
       renderer: { outputDir: join(dir, 'exports') },
       ownerEmail: 'alice',
       auth: {

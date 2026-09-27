@@ -14,9 +14,9 @@ export default function DesktopLoading({
         <Brand markOnly />
       </div>
       <span className="desktop-spinner" aria-hidden="true" />
-      <h1>Starting Cavalry Export</h1>
+      <h1>Starting CavalryExport Desktop</h1>
       {error ? <Toast message={message} /> : <p role="status">{message}</p>}
-      <small>Preparing your local companion</small>
+      <small>Preparing file synchronization</small>
     </main>
   );
 }

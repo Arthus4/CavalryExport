@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { authOrigin } from '../server/central-login.mjs';
-import { body } from '../server/byoc/http.mjs';
+import { body } from '../server/http.mjs';
 
 // The verifier and session cookie never enter either renderer or callback page.
 export async function externalLogin(value, { openApp = false } = {}) {

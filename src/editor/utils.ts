@@ -8,16 +8,6 @@ export function toGrid(v: number, enabled: boolean, step = 0.25): number {
   return Math.round(v / step) * step;
 }
 
-export function repack(blocks: MotionBlock[]): MotionBlock[] {
-  const s = [...blocks].sort((a, b) => a.startTime - b.startTime);
-  let t = 0;
-  return s.map((b) => {
-    const r = { ...b, startTime: t };
-    t += b.duration;
-    return r;
-  });
-}
-
 export function fmtTime(s: number): string {
   const h = Math.floor(s / 3600),
     m = Math.floor((s % 3600) / 60),

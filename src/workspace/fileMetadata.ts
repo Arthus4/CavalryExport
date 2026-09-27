@@ -1,7 +1,11 @@
-export function updated(value: number) {
+export function updated(value: number, now = Date.now()) {
+  const elapsed = Math.max(0, now - value);
+  if (elapsed < 60_000) return 'Just now';
+  if (elapsed < 3_600_000) return `${Math.floor(elapsed / 60_000)} min ago`;
+  if (elapsed < 86_400_000) return `${Math.floor(elapsed / 3_600_000)} h ago`;
   const date = new Date(value),
-    today = new Date(),
-    yesterday = new Date();
+    today = new Date(now),
+    yesterday = new Date(now);
   yesterday.setDate(today.getDate() - 1);
   return date.toDateString() === today.toDateString()
     ? 'Today'

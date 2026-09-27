@@ -6,20 +6,14 @@ import DesktopLoading from './DesktopLoading';
 import { AccountContext } from './AccountContext';
 import './auth.css';
 import { useEffect, useRef, useState, lazy, Suspense, type ReactNode } from 'react';
-import { api } from './templates/Catalog';
+import { api } from './api';
 import { setProjectScope } from './editor/projectStore';
 import I from './editor/Icons';
-import { CentralSignIn, NodeApproval } from './CentralSignIn';
-import {
-  usingLocalCompanion,
-  connectLocalCompanion,
-  disconnectLocalCompanion,
-} from './localCompanion';
+import { DesktopApproval } from './DesktopApproval';
 const AccountSettings = lazy(() => import('./AccountSettings'));
 const AdminDashboard = lazy(() => import('./AdminDashboard'));
 export default function AuthGate({ children }: { children: ReactNode }) {
   const submitting = useRef(false);
-  const [central, setCentral] = useState<{ platform: string | null } | null>(null);
   const nodeCode = new URLSearchParams(location.search).get('node_login');
   const [user, setUser] = useState<string | null>(null),
     [owner, setOwner] = useState(false),
@@ -69,11 +63,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         email: string | null;
         owner: boolean;
         configured: boolean;
-        central?: boolean;
-        platform?: string | null;
       }>('/api/auth/session')
         .then((data) => {
-          setCentral(data.central ? { platform: data.platform ?? null } : null);
           accept(data);
           setConfigured(data.configured);
         })
@@ -161,7 +152,6 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           body: JSON.stringify({ email, password, code: value, token }),
         },
       );
-      if (usingLocalCompanion()) await connectLocalCompanion();
       accept(account);
       setCode('');
       setPassword('');
@@ -194,19 +184,14 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       setManage(false);
       setSettings(false);
       setError('');
-      if (usingLocalCompanion()) {
-        await disconnectLocalCompanion(false);
-        location.assign('/');
-      }
     } catch {
       setError('Could not sign out. Try again.');
     }
   }
 
   if (loading && /\bElectron\//.test(navigator.userAgent)) return <DesktopLoading />;
-  if (!loading && central && (!user || login)) return <CentralSignIn platform={central.platform} />;
-  if (!loading && !central && user && nodeCode && /^[A-F0-9]{12}$/.test(nodeCode))
-    return <NodeApproval code={nodeCode} email={user} onLogout={() => void logout()} />;
+  if (!loading && user && nodeCode && /^[A-F0-9]{12}$/.test(nodeCode))
+    return <DesktopApproval code={nodeCode} email={user} onLogout={() => void logout()} />;
   if (!loading && !token && user && !login)
     return (
       <AccountContext.Provider
@@ -282,18 +267,11 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           </div>
         ) : (
           <form key={step} className="login-step" onSubmit={submit} aria-busy={busy}>
+            {step === 1 && <button className="login-back" type="button" disabled={busy} onClick={changeEmail}><I.Back /> Back</button>}
             <header className="login-heading">
               <h1>{title}</h1>
               {step === 1 && <p>Enter the 6-digit code from your authenticator.</p>}
             </header>
-            {step > 0 && (
-              <div className="login-identity">
-                <span title={email}>{email}</span>
-                <button type="button" disabled={busy} onClick={changeEmail}>
-                  Edit
-                </button>
-              </div>
-            )}
             <fieldset disabled={busy} className="login-fields">
               {step === 0 ? (
                 <>

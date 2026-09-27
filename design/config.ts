@@ -5,7 +5,7 @@
 export default {
   mode: 'studio',
   description:
-    'Cavalry Export : Studio de montage web, médias et rendu sur un compagnon local, avec assistant Hermes.',
+    'Cavalry Export : Studio de montage web, stockage et rendu sur le serveur cloud, synchronisation via CavalryExport Desktop et assistant Hermes.',
   share: { name: 'Cavalry Export', branding: true },
   jam: false,
   // One sentence on what this product is and for whom. It lands in design/manifest.json

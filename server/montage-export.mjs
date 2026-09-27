@@ -1,9 +1,11 @@
+import { validateEffects, videoEffects, audioEffects, crossfadeDuration } from '../shared/clipEffects.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtemp, writeFile, rm, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import ffmpeg from './ffmpeg.mjs';
+import { outputFormat } from './export-format.mjs';
 import { InputError, customize } from './templates.mjs';
 
 const sizes = {
@@ -62,7 +64,7 @@ export function validateMontage(body, templates, files) {
     !body.formats.length ||
     body.formats.length > 3 ||
     new Set(body.formats).size !== body.formats.length ||
-    body.formats.some((f) => !Object.hasOwn(sizes, f))
+    body.formats.some((f) => !outputFormat(f))
   )
     throw new InputError('Montage ou formats invalides.');
   const clips = body.clips.map((b) => {
@@ -91,7 +93,14 @@ export function validateMontage(body, templates, files) {
       if (!t) throw new InputError('Template inconnu.');
       if (Math.abs(t.duration - b.duration) > 0.04)
         throw new InputError('Les compositions Cavalry doivent rester entières.');
+      let effects;
+      try {
+        effects = validateEffects(b);
+      } catch {
+        throw new InputError('Invalid clip effects.');
+      }
       return {
+        ...effects,
         ...timing,
         scene: { ...t, values: customize(t, { values: b.values }).values },
       };
@@ -105,7 +114,14 @@ export function validateMontage(body, templates, files) {
       throw new InputError('Média manquant. Réimportez son fichier.');
     if (b.muted !== undefined && typeof b.muted !== 'boolean')
       throw new InputError('Audio option invalide.');
+    let effects;
+    try {
+      effects = validateEffects(b);
+    } catch {
+      throw new InputError('Invalid clip effects.');
+    }
     return {
+      ...effects,
       ...timing,
       kind: b.kind,
       fileIndex: b.fileIndex,
@@ -162,12 +178,14 @@ export async function receiveMontage(req, templates) {
   }
 }
 export async function renderMontage(renderer, montage, format, id, progress) {
+  const output = outputFormat(format);
+  if (!output) throw new InputError('Format de sortie invalide.');
   const { clips, paths, dir } = montage,
-    [width, height] = sizes[format],
+    [width, height] = sizes[output.resolution],
     prepared = [],
     temporary = [];
   const duration = Math.max(...clips.map((b) => b.startTime + b.duration));
-  const output = join(renderer.outputDir, id + '.mp4');
+  const outputPath = join(renderer.outputDir, id + (output.alpha ? '.mov' : '.mp4'));
   try {
     const sceneCount = clips.filter((b) => b.scene).length;
     let scenesDone = 0;
@@ -176,7 +194,7 @@ export async function renderMontage(renderer, montage, format, id, progress) {
       // Keep scene alpha until the final layer composite; H.264 intermediates discard it.
       if (clip.scene) {
         path = await renderer.export(
-          [{ ...clip.scene, format }],
+          [{ ...clip.scene, format: output.resolution }],
           randomUUID(),
           (p) => progress(Math.round(((scenesDone + p / 100) / sceneCount) * 55)),
           { alpha: true },
@@ -191,7 +209,7 @@ export async function renderMontage(renderer, montage, format, id, progress) {
         '-f',
         'lavfi',
         '-i',
-        `color=c=black:s=${width}x${height}:r=25:d=${duration}`,
+        `color=c=black${output.alpha ? '@0' : ''}:s=${width}x${height}:r=25:d=${duration}${output.alpha ? ',format=rgba' : ''}`,
         '-f',
         'lavfi',
         '-i',
@@ -200,9 +218,27 @@ export async function renderMontage(renderer, montage, format, id, progress) {
       const filters = ['[0:v]format=rgba[base]'],
         audio = ['[silence]'];
       filters.push(`[1:a]atrim=duration=${duration},asetpts=PTS-STARTPTS[silence]`);
+      const visuals = prepared
+        .map((clip, index) => ({ ...clip, index }))
+        .filter((b) => b.kind !== 'music')
+        .sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0) || a.startTime - b.startTime);
+      const crossfadeIn = new Map(), crossfadeOut = new Set(), tailHold = new Map();
+      for (let i = 1; i < visuals.length; i++) {
+        const before = visuals[i - 1], after = visuals[i];
+        if (before.lane !== after.lane) continue;
+        const gap = after.startTime - before.startTime - before.duration;
+        if (gap > 0 && gap <= 0.04) tailHold.set(before.index, gap);
+        const overlap = crossfadeDuration(before, after);
+        if (overlap) {
+          crossfadeIn.set(after.index, overlap);
+          crossfadeOut.add(before.index);
+        }
+      }
       for (let i = 0; i < prepared.length; i++) {
         const clip = prepared[i],
           input = i + 2;
+        const overlap = crossfadeIn.get(i) ?? 0;
+        const hold = tailHold.get(i) ?? 0;
         const info = await encode([...safeInput, '-i', clip.path], true);
         if (clip.kind !== 'music' && !/Video:/.test(info))
           throw new Error('Ce fichier ne contient pas d’image lisible.');
@@ -221,25 +257,23 @@ export async function renderMontage(renderer, montage, format, id, progress) {
         );
         if (clip.kind !== 'music')
           filters.push(
-            `[${input}:v]setpts=PTS-STARTPTS,format=rgba,scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1,fps=25,tpad=stop_mode=clone:stop_duration=${clip.duration},trim=duration=${clip.duration},setpts=PTS-STARTPTS+${clip.startTime}/TB[v${i}]`,
+            `[${input}:v]setpts=PTS-STARTPTS,format=rgba,scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1,fps=25,${overlap ? `tpad=start_mode=clone:start_duration=${overlap},` : ''}tpad=stop_mode=clone:stop_duration=${clip.duration + hold},trim=duration=${clip.duration + overlap + hold},${videoEffects({ ...clip, fadeIn: overlap ? 0 : clip.fadeIn, fadeOut: crossfadeOut.has(i) ? 0 : clip.fadeOut })}${overlap ? `fade=t=in:st=0:d=${overlap}:alpha=1,` : ''}setpts=PTS-STARTPTS+${clip.startTime - overlap}/TB[v${i}]`,
           );
         if (!clip.muted && /Audio:/.test(info)) {
           filters.push(
-            `[${input}:a]atrim=duration=${clip.duration},asetpts=PTS-STARTPTS,aresample=48000,adelay=${Math.round(clip.startTime * 1000)}:all=1[a${i}]`,
+            `[${input}:a]atrim=duration=${clip.duration},asetpts=PTS-STARTPTS,${audioEffects(clip)}aresample=48000,adelay=${Math.round(clip.startTime * 1000)}:all=1[a${i}]`,
           );
           audio.push(`[a${i}]`);
         }
         progress(55 + Math.round(((i + 1) / prepared.length) * 15));
       }
-      const visuals = prepared
-        .map((clip, index) => ({ ...clip, index }))
-        .filter((b) => b.kind !== 'music')
-        .sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0) || a.startTime - b.startTime);
       let composite = 'base';
       for (const clip of visuals) {
         const next = 'layer' + clip.index;
+        const overlap = crossfadeIn.get(clip.index) ?? 0;
+        const hold = tailHold.get(clip.index) ?? 0;
         filters.push(
-          `[${composite}][v${clip.index}]overlay=x=0:y=0:format=auto:alpha=straight:eof_action=pass:repeatlast=0:enable='gte(t,${clip.startTime})*lt(t,${clip.startTime + clip.duration})'[${next}]`,
+          `[${composite}][v${clip.index}]overlay=x=0:y=0:format=auto:alpha=straight:eof_action=pass:repeatlast=0:enable='gte(t,${clip.startTime - overlap})*lt(t,${clip.startTime + clip.duration + hold})'[${next}]`,
         );
         composite = next;
       }
@@ -258,14 +292,18 @@ export async function renderMontage(renderer, montage, format, id, progress) {
         `[${composite}]`,
         '-map',
         '[mix]',
-        '-c:v',
-        'libx264',
-        '-preset',
-        'veryfast',
-        '-crf',
-        '20',
-        '-pix_fmt',
-        'yuv420p',
+        ...(output.alpha
+          ? [
+              '-c:v',
+              'prores_ks',
+              '-profile:v',
+              '4',
+              '-pix_fmt',
+              'yuva444p10le',
+              '-alpha_bits',
+              '16',
+            ]
+          : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p']),
         '-c:a',
         'aac',
         '-ar',
@@ -274,15 +312,14 @@ export async function renderMontage(renderer, montage, format, id, progress) {
         '2',
         '-t',
         String(duration),
-        '-movflags',
-        '+faststart',
-        output,
+        ...(output.alpha ? [] : ['-movflags', '+faststart']),
+        outputPath,
       ]);
       progress(100);
-      return output;
+      return outputPath;
     });
   } catch (e) {
-    await unlink(output).catch(() => {});
+    await unlink(outputPath).catch(() => {});
     throw e;
   } finally {
     await Promise.all(temporary.map((p) => unlink(p).catch(() => {})));

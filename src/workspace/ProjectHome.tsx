@@ -1,24 +1,26 @@
 import { PageHeading, EmptyState, IconButton } from '../UI';
-import HomeConnection from './HomeConnection';
-import { CloudBrowser, RecentCloudFiles } from './CloudFiles';
-import { useState, useContext, type ReactNode } from 'react';
-import { DeploymentContext } from '../DeploymentContext';
-import { usesNodeStorage, type Project } from '../editor/projectStore';
+import CloudFiles, { CloudBrowser, ListExpandFooter, RecentCloudFiles } from './CloudFiles';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { Project } from '../editor/projectStore';
 import I from '../editor/Icons';
 import { updated } from './fileMetadata';
 import ProjectTrash from './ProjectTrash';
 import DesktopDownload from '../DesktopDownload';
 import Dialog from '../templates/Dialog';
 import { WorkspaceTopbar } from '../editor/ProjectBar';
+import WorkspaceNavigation from './WorkspaceNavigation';
 export default function ProjectHome({
   projects,
   busy,
   onOpen,
   onCreate,
   onBatch,
-  onDelete,
+  onDeleteMany,
+  onTrashProjects,
   onRestored,
   workspaceBar,
+  view,
+  onViewChange,
 }: {
   projects: Project[];
   busy: boolean;
@@ -26,70 +28,90 @@ export default function ProjectHome({
   onCreate: () => void;
   onBatch?: () => void;
   onDelete: (id: string) => void;
+  onDeleteMany: (ids: string[]) => void;
+  onTrashProjects?: (ids: string[]) => Promise<boolean>;
   onRestored: () => void;
-  workspaceBar: ReactNode;
+  workspaceBar: (tabs: ReactNode) => ReactNode;
+  view: 'home' | 'projects' | 'files' | 'trash';
+  onViewChange: (view: 'home' | 'projects' | 'files' | 'trash') => void;
 }) {
-  const [query, setQuery] = useState(''),
-    [sort, setSort] = useState('recent');
-  const [limit, setLimit] = useState(5);
+  const [query, setQuery] = useState('');
   const [downloadOpen, setDownloadOpen] = useState(false);
-  const [view, setView] = useState<'home' | 'projects' | 'files' | 'trash'>('home');
-  const { companion, projectStorage, cloud } = useContext(DeploymentContext);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [projectsExpanded, setProjectsExpanded] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  useEffect(() => {
+    setSelectedIds((ids) => {
+      const kept = ids.filter((id) => projects.some((project) => project.id === id));
+      return kept.length === ids.length ? ids : kept;
+    });
+  }, [projects]);
   const ordered = [...projects].sort((a, b) => b.updatedAt - a.updatedAt);
-  const visible = ordered.filter((p) =>
-    p.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+  const visible = ordered.filter(
+    (p) =>
+      view !== 'home' || p.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
-  if (sort === 'name') visible.sort((a, b) => a.name.localeCompare(b.name));
+  const displayed = view === 'projects' ? visible : visible.slice(0, projectsExpanded ? 10 : 5);
+  const selected = displayed.filter((project) => selectedIds.includes(project.id));
+  const selectProject = (id: string) => setSelectedIds((ids) =>
+    ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id],
+  );
   return (
     <main className="projects-home">
+      {shortcutsOpen && (
+        <Dialog title="Project shortcuts" onClose={() => setShortcutsOpen(false)}>
+          <dl className="project-shortcuts">
+            <dt>Open project</dt>
+            <dd>Click / Enter</dd>
+            <dt>Select project</dt>
+            <dd>Checkbox / Space</dd>
+            <dt>Move between projects</dt>
+            <dd>↑ ↓ · Home · End</dd>
+            <dt>Move to Trash</dt>
+            <dd>Delete / Backspace</dd>
+            <dt>Clear selection</dt>
+            <dd>Esc</dd>
+          </dl>
+        </Dialog>
+      )}
       {downloadOpen && (
         <Dialog title="Desktop app" onClose={() => setDownloadOpen(false)}>
           <DesktopDownload />
         </Dialog>
       )}
-      <WorkspaceTopbar navigation={workspaceBar}>
-        <button className="export-primary" disabled={busy || !onBatch} onClick={onBatch}>
-          Export
-        </button>
-      </WorkspaceTopbar>
-      <nav className="home-navigation" aria-label="Workspace">
-        <button aria-current={view === 'home' ? 'page' : undefined} onClick={() => setView('home')}>
-          Home
-        </button>
-        <button
-          aria-current={view === 'projects' ? 'page' : undefined}
-          onClick={() => setView('projects')}
-        >
-          Recent projects
-        </button>
-        <button
-          aria-current={view === 'files' ? 'page' : undefined}
-          onClick={() => setView('files')}
-        >
-          {cloud ? 'Cloud' : 'Files'}
-        </button>
-        <button
-          aria-current={view === 'trash' ? 'page' : undefined}
-          onClick={() => setView('trash')}
-        >
-          <I.Trash />
-          Trash
-        </button>
-        <button disabled={busy || !onBatch} onClick={onBatch}>
-          Export
-        </button>
-      </nav>
-      <div className="ui-page home-content">
+      <WorkspaceTopbar
+        navigation={workspaceBar}
+        tabs={
+          <WorkspaceNavigation>
+            <button
+              aria-label="Home"
+              title="Home"
+              aria-current={view === 'home' || view === 'projects' ? 'page' : undefined}
+              onClick={() => onViewChange('home')}
+            >
+              <I.Home />
+            </button>
+            <button
+              aria-current={view === 'files' ? 'page' : undefined}
+              onClick={() => onViewChange('files')}
+            >
+              Files
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => (ordered[0] ? onOpen(ordered[0].id) : onCreate())}
+            >
+              Studio
+            </button>
+            <button disabled={busy || !onBatch} onClick={onBatch}>
+              Export
+            </button>
+          </WorkspaceNavigation>
+        }
+      />
+      {view !== 'files' && <div key={view} className="ui-page home-content">
         {view === 'trash' ? (
           <ProjectTrash onRestored={onRestored} />
-        ) : view === 'files' ? (
-          <>
-            <PageHeading
-              title={cloud ? 'Cloud' : 'Files'}
-              description="Your media, storage and connections."
-            />
-            {cloud ? <CloudBrowser embedded /> : <HomeConnection />}
-          </>
         ) : (
           <>
             <PageHeading
@@ -106,7 +128,7 @@ export default function ProjectHome({
             {view === 'home' && (
               <section className="home-start" aria-label="Workspace shortcuts">
                 <button
-                  className="home-resume"
+                  className="home-resume home-studio-card"
                   disabled={busy}
                   onClick={onCreate}
                   aria-label="Open Studio"
@@ -117,9 +139,6 @@ export default function ProjectHome({
                   <span className="home-resume-copy">
                     <strong>Studio</strong>
                     <small>Start a new project</small>
-                  </span>
-                  <span className="home-resume-action" aria-hidden="true">
-                    <I.ExternalLink />
                   </span>
                 </button>
                 <button
@@ -133,27 +152,10 @@ export default function ProjectHome({
                   </span>
                   <span className="home-resume-copy">
                     <strong>Export</strong>
-                    <small>Project videos and batch variants</small>
-                  </span>
-                  <span className="home-resume-action">
-                    <I.ExternalLink />
+                    <small>Render and batchs</small>
                   </span>
                 </button>
-                {cloud || projectStorage === 'central' || companion ? (
-                  <HomeConnection summary />
-                ) : (
-                  <aside className="home-device">
-                    <I.Save />
-                    <div>
-                      <h2>{usesNodeStorage() ? 'Saved on your Node' : 'Saved on this device'}</h2>
-                      <p>
-                        {usesNodeStorage()
-                          ? 'Projects and media stay on your server.'
-                          : 'Your projects are stored in this browser.'}
-                      </p>
-                    </div>
-                  </aside>
-                )}
+                <CloudFiles onOpen={() => onViewChange('files')} />
                 <button className="home-resume" onClick={() => setDownloadOpen(true)}>
                   <span className="home-resume-icon" aria-hidden="true">
                     <I.Monitor />
@@ -170,117 +172,167 @@ export default function ProjectHome({
             )}
             <section aria-label="Projects">
               <div className="home-projects-heading">
-                <h2>
-                  Last projects{' '}
-                  <span aria-live="polite">
-                    {query.trim() ? visible.length + ' of ' + projects.length : projects.length}
-                  </span>
-                </h2>
-                <div className="home-filters">
-                  <input
-                    aria-label="Search projects"
-                    type="search"
-                    placeholder="Search projects…"
-                    value={query}
-                    onChange={(e) => {
-                      setQuery(e.target.value);
-                      setLimit(5);
-                    }}
-                  />
-                  <select
-                    aria-label="Sort projects"
-                    value={sort}
-                    onChange={(e) => {
-                      setSort(e.target.value);
-                      setLimit(5);
-                    }}
-                  >
-                    <option value="recent">Recently edited</option>
-                    <option value="name">Name A–Z</option>
-                  </select>
+                <h2>{view === 'projects' ? 'All projects' : 'Last projects'}</h2>
+                <div className="home-projects-actions">
+                  <div className="file-selection-bar" role="group" aria-label="Project actions" data-hidden={!selected.length || undefined} aria-hidden={!selected.length}>
+                    <IconButton label="Clear selection (Esc)" disabled={!selected.length} onClick={() => setSelectedIds([])}>
+                      <I.Close />
+                    </IconButton>
+                    <span aria-live="polite">{selected.length} selected</span>
+                    <IconButton
+                      label={'Move ' + selected.length + ' to Trash'}
+                      disabled={busy || !selected.length}
+                      onClick={() => onDeleteMany(selected.map((project) => project.id))}
+                    >
+                      <I.Trash />
+                    </IconButton>
+                  </div>
+                  {view === 'home' && <div className="home-filters" data-hidden={!!selected.length || undefined} aria-hidden={!!selected.length}>
+                    <input
+                      aria-label="Search projects"
+                      type="search"
+                      placeholder="Search…"
+                      value={query}
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                        setSelectedIds([]);
+                      }}
+                    />
+                    <button className="home-view-all" onClick={() => onViewChange('projects')}>
+                      View all
+                    </button>
+                  </div>}
                 </div>
               </div>
               {visible.length > 0 ? (
-                <div className="home-project-table">
-                  <div className="home-project-columns" aria-hidden="true">
-                    <span>Project</span>
-                    <span>Format</span>
-                    <span>Duration</span>
-                    <span>Last edited</span>
-                    <span />
-                  </div>
-                  <ul className="home-project-list">
-                    {visible.slice(0, limit).map((p) => {
-                      const blocks = [
-                          ...p.motionBlocks,
-                          ...p.overlayBlocks,
-                          ...p.videoMediaBlocks,
-                          ...p.audioBlocks,
-                        ],
-                        duration = Math.ceil(
-                          Math.max(0, ...blocks.map((b) => b.startTime + b.duration)),
-                        );
-                      const format = p.outputFormat ?? p.resolution,
-                        ratio =
-                          format === 'portrait' ? '9:16' : format === 'square' ? '1:1' : '16:9',
-                        FormatIcon =
-                          format === 'portrait' ? I.Port : format === 'square' ? I.Sq : I.Land;
-                      return (
-                        <li key={p.id}>
-                          <button
-                            className="project-card"
+                <div
+                  className="home-project-list-shell"
+                  onKeyDown={(event) => {
+                    if (
+                      busy ||
+                      (event.target as HTMLElement).closest(
+                        'input:not([type="checkbox"]), textarea, select',
+                      )
+                    )
+                      return;
+                    const key = event.key;
+                    if (key === 'Escape') {
+                      event.preventDefault();
+                      setSelectedIds([]);
+                    } else if ((key === 'Delete' || key === 'Backspace') && selected.length) {
+                      event.preventDefault();
+                      onDeleteMany(selected.map((project) => project.id));
+                    } else if (key === '?') {
+                      event.preventDefault();
+                      setShortcutsOpen(true);
+                    } else if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) {
+                      const buttons = [
+                        ...event.currentTarget.querySelectorAll<HTMLButtonElement>('.project-card'),
+                      ];
+                      const index = buttons.indexOf(event.target as HTMLButtonElement);
+                      if (index < 0) return;
+                      event.preventDefault();
+                      const next =
+                        key === 'Home'
+                          ? 0
+                          : key === 'End'
+                            ? buttons.length - 1
+                            : Math.max(
+                                0,
+                                Math.min(
+                                  buttons.length - 1,
+                                  index + (key === 'ArrowDown' ? 1 : -1),
+                                ),
+                              );
+                      buttons[next]?.focus();
+                    }
+                  }}
+                >
+                  <div
+                    className="home-project-table"
+                    data-selecting={selected.length > 0 || undefined}
+                  >
+                    <div className="home-project-columns">
+                      <span className="home-project-actions-heading">
+                        <label className="home-project-select-all">
+                          <input
+                            type="checkbox"
+                            aria-label="Select all visible projects"
                             disabled={busy}
-                            onClick={() => onOpen(p.id)}
-                            aria-label={'Open ' + p.name}
-                          >
-                            <span className="home-project-name">
-                              <span className="home-project-icon" aria-hidden="true">
-                                <FormatIcon />
-                              </span>
-                              <span>
-                                <strong title={p.name}>{p.name}</strong>
-                              </span>
-                            </span>
-                            <span className="home-project-format" title={format}>
-                              {ratio}
-                            </span>
-                            <span className="home-project-duration" title="Duration">
-                              {Math.floor(duration / 60)}:{String(duration % 60).padStart(2, '0')}
-                            </span>
-                            <time
-                              dateTime={new Date(p.updatedAt).toISOString()}
-                              title={new Date(p.updatedAt).toLocaleString()}
-                            >
-                              {updated(p.updatedAt)}
-                            </time>
-                            <span className="home-project-open" aria-hidden="true">
-                              <I.ExternalLink />
-                            </span>
-                          </button>
-                          <IconButton
-                            className="home-project-delete"
-                            label={'Delete ' + p.name}
-                            disabled={busy}
-                            onClick={() => onDelete(p.id)}
-                          >
-                            <I.Trash />
-                          </IconButton>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  {visible.length > 5 && (
-                    <div className="file-list-footer">
-                      <button
-                        aria-label={limit === 5 ? 'Show more' : 'Show less'}
-                        title={limit === 5 ? 'Show more' : 'Show less'}
-                        aria-expanded={limit === 10}
-                        onClick={() => setLimit(limit === 5 ? 10 : 5)}
-                      >
-                        <I.ChevronUp />
-                      </button>
+                            checked={selected.length === displayed.length}
+                            ref={(input) => {
+                              if (input)
+                                input.indeterminate =
+                                  selected.length > 0 && selected.length < displayed.length;
+                            }}
+                            onChange={() => {
+                              setSelectedIds(
+                                selected.length === displayed.length
+                                  ? []
+                                  : displayed.map((project) => project.id),
+                              );
+                            }}
+                          />
+                        </label>
+                      </span>
+                      <span>Project</span>
+                      <span>Duration</span>
+                      <span>Last edited</span>
                     </div>
-                  )}
+                    <ul className="home-project-list">
+                      {displayed.map((p) => {
+                        const blocks = [
+                            ...p.motionBlocks,
+                            ...p.overlayBlocks,
+                            ...p.videoMediaBlocks,
+                            ...p.audioBlocks,
+                          ],
+                          duration = Math.ceil(
+                            Math.max(0, ...blocks.map((b) => b.startTime + b.duration)),
+                          );
+                        return (
+                          <li key={p.id} data-selected={selectedIds.includes(p.id) || undefined}>
+                            <button
+                              className="project-card"
+                              disabled={busy}
+                              onClick={() => onOpen(p.id)}
+                              aria-label={'Open ' + p.name}
+                            >
+                              <span className="home-project-name">
+                                <span className="home-project-icon" aria-hidden="true">
+                                  <I.Project />
+                                </span>
+                                <span>
+                                  <strong title={p.name}>{p.name}</strong>
+                                </span>
+                              </span>
+                              <span className="home-project-duration" title="Duration">
+                                {Math.floor(duration / 60)}:{String(duration % 60).padStart(2, '0')}
+                              </span>
+                              <time
+                                dateTime={new Date(p.updatedAt).toISOString()}
+                                title={new Date(p.updatedAt).toLocaleString()}
+                              >
+                                {updated(p.updatedAt)}
+                              </time>
+                            </button>
+                            <label className="home-project-select">
+                              <input
+                                type="checkbox"
+                                aria-label={'Select ' + p.name}
+                                checked={selectedIds.includes(p.id)}
+                                disabled={busy}
+                                onChange={() => selectProject(p.id)}
+                              />
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    {view === 'home' && visible.length > 5 && (
+                      <ListExpandFooter expanded={projectsExpanded} onToggle={() => { setSelectedIds([]); setProjectsExpanded(!projectsExpanded); }} />
+                    )}
+                  </div>
                 </div>
               ) : (
                 <EmptyState
@@ -299,9 +351,13 @@ export default function ProjectHome({
                 </EmptyState>
               )}
             </section>
-            {cloud && <RecentCloudFiles onOpen={() => setView('files')} />}
+            {view === 'home' && <RecentCloudFiles onOpen={() => onViewChange('files')} />}
           </>
         )}
+      </div>}
+      <div className="ui-page home-content" hidden={view !== 'files'}>
+        <PageHeading title="Files" description="Projects, folders and media in one place." />
+        <CloudBrowser embedded onTrashProjects={onTrashProjects} />
       </div>
     </main>
   );

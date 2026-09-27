@@ -1,7 +1,9 @@
 // Design-only boundary: application API calls resolve from memory in this frame.
-// Unknown routes and writes fail closed; nothing is forwarded to a real account or Node.
+// Unknown routes and writes fail closed; nothing is forwarded to a real account or server.
 export const email = 'demo@studio.example';
 export const client = 'client@studio.example';
+// Headless captures may start hidden; design fixtures always display their mocked activity.
+Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
 let state = 'default';
 export function fixtureState(value: string) {
   state = value;
@@ -30,9 +32,10 @@ const runtime = {
   channels: { telegram: { enabled: true, allowedUsers: '123456789' } },
 };
 export const deployment = {
-  mode: 'standalone' as const,
+  mode: 'cloud' as const,
   companion: true,
-  projectStorage: 'central' as const,
+  cloud: true as const,
+  projectStorage: 'cloud' as const,
 };
 const original = globalThis.fetch.bind(globalThis);
 globalThis.fetch = async (input, options) => {
@@ -104,9 +107,15 @@ globalThis.fetch = async (input, options) => {
     });
   if (path === '/api/admin/teams') return Response.json({ teams: [], requests: [], messages: [] });
   if (path === '/api/hermes/runtime') return Response.json(runtime);
-  if (path === '/api/desktop-shell/workspace')
+  if (path === '/api/desktop-shell/sync')
     return Response.json({
       folder: 'C:\\Work\\Cavalry Export',
+      status: 'synced',
+      files: 12,
+      current: '',
+      transferred: 0,
+      total: 0,
+      error: '',
       update: {
         current: '0.1.0-beta.5',
         status: state === 'update' ? 'available' : 'current',
@@ -117,8 +126,7 @@ globalThis.fetch = async (input, options) => {
       },
     });
   if (path === '/api/exports') {
-    if (state === 'error')
-      return Response.json({ error: 'Companion unavailable.' }, { status: 503 });
+    if (state === 'error') return Response.json({ error: 'Server unavailable.' }, { status: 503 });
     return Response.json({
       deliveryUnavailable: false,
       jobs:

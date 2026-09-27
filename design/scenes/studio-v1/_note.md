@@ -1,1 +1,0 @@
-Référence visuelle figée avant consolidation. Capture sombre, non interactive ; le code complet avant modification est conservé dans `.cache/ui-refactor-before-2026-09-23/src`. Les vues actives continuent de partager les composants de production.

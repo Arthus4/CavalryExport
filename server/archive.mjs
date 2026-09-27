@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-// MP4 is already compressed: stream ZIP entries without recompressing or buffering videos.
+// Rendered videos are already compressed: stream ZIP entries without recompressing or buffering them.
 const table = Array.from({ length: 256 }, (_, n) => {
   for (let i = 0; i < 8; i++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
   return n >>> 0;

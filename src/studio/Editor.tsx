@@ -1,3 +1,7 @@
+import ClipEffects from '../editor/ClipEffects';
+import { clipEffectPatch } from '../editor/clipEffectPresets';
+import { fadeLevel, crossfadeDuration } from '../../shared/clipEffects.mjs';
+import type { StudioBatch } from '../batch/BatchPage';
 import AddTrackMenu from '../editor/AddTrackMenu';
 import { IconButton, InspectorPanel } from '../UI';
 import { AccountContext } from '../AccountContext';
@@ -6,17 +10,18 @@ import Toast from '../Toast';
 import { WorkspaceContext } from '../WorkspaceContext';
 import { mediaClips } from '../editor/audio';
 import AudioProperties from '../editor/AudioProperties';
-import { studioCommand } from '../editor/studioCommands';
+import { studioCommand } from '../../shared/studioCommands';
 import { useStudioAssistant } from '../editor/useStudioAssistant';
 import type { Project } from '../editor/projectStore';
 import MediaPreview from '../player/MediaPreview';
 import { importMedia } from '../editor/media';
-import { useLocalMedia } from '../editor/useLocalMedia';
+import { useProjectMedia } from '../editor/useProjectMedia';
 import { WorkspaceTopbar } from '../editor/ProjectBar';
+import WorkspaceNavigation from '../workspace/WorkspaceNavigation';
+import AnimatedSelection from '../workspace/AnimatedSelection';
 import LivePreview from '../player/LivePreview';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import type {
-  CompTarget,
   Resolution,
   TimecodeMode,
   CompField,
@@ -26,7 +31,7 @@ import type {
   Source,
   Interaction,
 } from '../editor/types';
-import { CATEGORIES, CAT_COLORS, CAT_TARGET, FPS, BASE_PX } from '../editor/library';
+import { FPS, BASE_PX } from '../editor/library';
 import { uid, toGrid, laneOf } from '../editor/utils';
 import I from '../editor/Icons';
 import Timeline from '../editor/Timeline';
@@ -37,6 +42,14 @@ import { useCatalog } from '../templates/Catalog';
 import ImportDialog from '../templates/ImportDialog';
 import MobileEditor from '../mobile/MobileEditor';
 const DEFAULT_TIMELINE_HEIGHT = 288;
+const layoutValue = (key: string, fallback: number) => {
+  const stored = sessionStorage.getItem('studio-layout-' + key);
+  if (stored === null) return fallback;
+  const value = Number(stored);
+  return Number.isFinite(value) && value >= 0 ? value : fallback;
+};
+const rememberLayout = (key: string, value: number) =>
+  sessionStorage.setItem('studio-layout-' + key, String(value));
 const ASPECT: Record<Resolution, { ratio: string; maxW: string }> = {
   landscape: { ratio: '16/9', maxW: 'min(85%, calc(70vh * 1.777))' },
   portrait: { ratio: '9/16', maxW: 'min(38%, calc(70vh * 0.5625))' },
@@ -44,10 +57,13 @@ const ASPECT: Record<Resolution, { ratio: string; maxW: string }> = {
 };
 
 function DockPanel({ side, children }: { side: 'left' | 'right'; children: React.ReactNode }) {
-  const [width, setWidth] = useState(260),
+  const [width, setWidth] = useState(() => layoutValue(side + '-width', 260)),
     drag = useRef({ x: 0, width: 260 });
-  const resize = (value: number) =>
-    setWidth(Math.max(180, Math.min(400, window.innerWidth / 3, value)));
+  const resize = (value: number) => {
+    const next = Math.max(180, Math.min(400, window.innerWidth / 3, value));
+    setWidth(next);
+    rememberLayout(side + '-width', next);
+  };
   return (
     <div className={'studio-dock studio-dock-' + side} style={{ width }}>
       <div className="studio-dock-content">{children}</div>
@@ -80,7 +96,7 @@ function DockPanel({ side, children }: { side: 'left' | 'right'; children: React
             resize(width + (e.key === 'ArrowRight' ? 20 : -20) * (side === 'left' ? 1 : -1));
           }
         }}
-        onDoubleClick={() => setWidth(260)}
+        onDoubleClick={() => resize(260)}
       >
         <span />
       </div>
@@ -92,10 +108,14 @@ export default function Editor({
   initial,
   onProjectChange,
   workspaceBar,
+  active = true,
+  batch,
 }: {
   initial: Project;
   onProjectChange: (project: Project) => void;
-  workspaceBar: React.ReactNode;
+  workspaceBar: (tabs: React.ReactNode) => React.ReactNode;
+  active?: boolean;
+  batch?: StudioBatch;
 }) {
   const { library: LIBRARY } = useCatalog();
   const [importOpen, setImportOpen] = useState(false);
@@ -117,23 +137,59 @@ export default function Editor({
   const [audioBlocks, setAudioBlocks] = useState<MediaBlock[]>(initial.audioBlocks);
   const [videoMediaBlocks, setVideoMediaBlocks] = useState<MediaBlock[]>(initial.videoMediaBlocks);
   const [sources, setSources] = useState<Source[]>(initial.sources);
-  const localMedia = useLocalMedia(initial.id);
+  const [previewSource, setPreviewSource] = useState<Source | null>(null);
+  const projectMedia = useProjectMedia(initial.id);
   const availableSources = [
     ...sources,
-    ...localMedia.sources.filter(
-      (s) => !sources.some((p) => p.assetId === s.assetId || p.name === s.name),
+    ...projectMedia.sources.filter(
+      (s) => !sources.some((p) => (s.assetId && p.assetId === s.assetId) || p.name === s.name),
     ),
   ];
   const [compFields, setCompFields] = useState<Record<string, CompField[]>>(initial.compFields);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [addPanelTrack, setAddPanelTrack] = useState<CompTarget | null>(null);
+  const [selectedJoin, setSelectedJoin] = useState<{ beforeId: string; afterId: string } | null>(null);
+  const [selectedFade, setSelectedFade] = useState<{ id: string; side: 'start' | 'end' } | null>(null);
+  useEffect(() => {
+    if (selectedId) {
+      setSelectedJoin(null);
+      setSelectedFade(null);
+    }
+  }, [selectedId]);
   const [currentTime, setCurrentTime] = useState(0);
   const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!active || batch?.active) {
+      setPlaying(false);
+      setPreviewSource(null);
+    }
+  }, [active, batch?.active]);
   const [loop, setLoop] = useState(false);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [tcMode, setTcMode] = useState<TimecodeMode>('time');
   const [trackNames, setTrackNames] = useState(initial.trackNames);
   const [trackCounts, setTrackCounts] = useState(initial.trackCounts ?? { video: 2, audio: 2 });
+  const compositionKey = initial.activeCompositionId || initial.id;
+  const [loadedCompositionKey, setLoadedCompositionKey] = useState(compositionKey);
+  if (loadedCompositionKey !== compositionKey) {
+    setLoadedCompositionKey(compositionKey);
+    setSessionName(initial.name);
+    setOutputFormat(initial.outputFormat);
+    setResolution(initial.resolution);
+    setMotionBlocks(initial.motionBlocks);
+    setOverlayBlocks(initial.overlayBlocks);
+    setAudioBlocks(initial.audioBlocks);
+    setVideoMediaBlocks(initial.videoMediaBlocks);
+    setSources(initial.sources);
+    setCompFields(initial.compFields);
+    setTrackNames(initial.trackNames);
+    setTrackCounts(initial.trackCounts ?? { video: 2, audio: 2 });
+    setSelectedId(null);
+    setSelectedJoin(null);
+    setSelectedFade(null);
+    setCurrentTime(0);
+    setPlaying(false);
+    setPreviewSource(null);
+  }
   const addTrack = (group: 'video' | 'audio') => {
     const blocks =
       group === 'audio' ? audioBlocks : [...motionBlocks, ...overlayBlocks, ...videoMediaBlocks];
@@ -172,16 +228,20 @@ export default function Editor({
   const renameTrack = (index: number, name: string) =>
     setTrackNames((names) => names.map((n, i) => (i === index ? name : n)));
   const [activeLane, setActiveLane] = useState(1);
-  const [timelineHeight, setTimelineHeight] = useState(DEFAULT_TIMELINE_HEIGHT);
+  const [timelineHeight, setTimelineHeight] = useState(() =>
+    layoutValue('timeline-height', DEFAULT_TIMELINE_HEIGHT),
+  );
   const timelineResize = useRef({
     y: 0,
     height: DEFAULT_TIMELINE_HEIGHT,
     max: DEFAULT_TIMELINE_HEIGHT,
   });
-  const resizeTimeline = (height: number) =>
-    setTimelineHeight(
-      height < 100 ? 0 : Math.max(140, Math.min(Math.max(140, window.innerHeight - 200), height)),
-    );
+  const resizeTimeline = (height: number) => {
+    const next =
+      height < 100 ? 0 : Math.max(140, Math.min(Math.max(140, window.innerHeight - 200), height));
+    setTimelineHeight(next);
+    rememberLayout('timeline-height', next);
+  };
   const [timelineZoom, setTimelineZoom] = useState(1);
 
   // Preview pan/zoom
@@ -190,19 +250,11 @@ export default function Editor({
 
   // Opening or accepting a remote revision is not a local edit. Compare the
   // editable state references so StrictMode also leaves the revision intact.
-  const lastProjectState = useRef<unknown[]>([
-    sessionName,
-    motionBlocks,
-    overlayBlocks,
-    audioBlocks,
-    videoMediaBlocks,
-    sources,
-    compFields,
-    resolution,
-    outputFormat,
-    trackCounts,
-    trackNames,
-  ]);
+  const lastProjectState = useRef<{ key: string; values: unknown[] }>({
+    key: compositionKey,
+    values: [sessionName, motionBlocks, overlayBlocks, audioBlocks, videoMediaBlocks,
+      sources, compFields, resolution, outputFormat, trackCounts, trackNames],
+  });
   useEffect(() => {
     const state = [
       sessionName,
@@ -217,8 +269,12 @@ export default function Editor({
       trackCounts,
       trackNames,
     ];
-    if (state.every((value, index) => Object.is(value, lastProjectState.current[index]))) return;
-    lastProjectState.current = state;
+    if (lastProjectState.current.key !== compositionKey) {
+      lastProjectState.current = { key: compositionKey, values: state };
+      return;
+    }
+    if (state.every((value, index) => Object.is(value, lastProjectState.current.values[index]))) return;
+    lastProjectState.current = { key: compositionKey, values: state };
     onProjectChange({
       id: initial.id,
       name: sessionName,
@@ -248,6 +304,7 @@ export default function Editor({
     trackNames,
     onProjectChange,
     initial.id,
+    compositionKey,
   ]);
   const currentProject: Project = {
     id: initial.id,
@@ -267,6 +324,7 @@ export default function Editor({
   const [editError, setEditError] = useState('');
   const applyStudioProject = (p: Project) => {
     setPlaying(false);
+    setPreviewSource(null);
     setSelectedId(null);
     setSessionName(p.name);
     setMotionBlocks(p.motionBlocks);
@@ -280,7 +338,12 @@ export default function Editor({
     setTrackNames(p.trackNames);
     setTrackCounts(p.trackCounts ?? { video: 2, audio: 2 });
   };
-  const assistant = useStudioAssistant(currentProject, LIBRARY, applyStudioProject, account.email);
+  const assistant = useStudioAssistant(
+    currentProject,
+    LIBRARY,
+    applyStudioProject,
+    active ? account.email : null,
+  );
   const pxPerSec = BASE_PX * timelineZoom;
   const importInputRef = useRef<HTMLInputElement>(null);
   const timelineScrollRef = useRef<HTMLDivElement>(null);
@@ -289,6 +352,10 @@ export default function Editor({
   // Undo
   const histRef = useRef<MotionBlock[][]>([initial.motionBlocks.map((b) => ({ ...b }))]);
   const histIdx = useRef(0);
+  useEffect(() => {
+    histRef.current = [initial.motionBlocks.map((block) => ({ ...block }))];
+    histIdx.current = 0;
+  }, [compositionKey]);
   const saveHist = useCallback((blocks: MotionBlock[]) => {
     histRef.current = histRef.current.slice(0, histIdx.current + 1);
     histRef.current.push(blocks.map((b) => ({ ...b })));
@@ -296,20 +363,10 @@ export default function Editor({
   }, []);
 
   // Interaction
-  const iaRef = useRef<
-    | (Omit<Interaction, 'origMotion' | 'origMedia'> & {
-        origMotion: MotionBlock[];
-        origMedia: MediaBlock[];
-      })
-    | null
-  >(null);
+  const iaRef = useRef<Interaction | null>(null);
 
   const handleStartInteraction = useCallback(
-    (
-      ia: Omit<Interaction, 'origMotion' | 'origMedia'> & {
-        track: Interaction['track'];
-      },
-    ) => {
+    (ia: Omit<Interaction, 'origMotion' | 'origMedia'>) => {
       const comp = LIBRARY.find(
         (c) => c.id === motionBlocks.find((b) => b.id === ia.blockId)?.compId,
       );
@@ -329,7 +386,8 @@ export default function Editor({
       const ia = iaRef.current;
       if (!ia) return;
       const dx = e.clientX - ia.startX;
-      const dt = toGrid(dx / pxPerSec, snapEnabled);
+      const rawDelta = dx / pxPerSec;
+      const dt = toGrid(rawDelta, snapEnabled);
       const target = document
         .elementFromPoint(e.clientX, e.clientY)
         ?.closest<HTMLElement>('[data-lane]');
@@ -340,16 +398,36 @@ export default function Editor({
         : original
           ? [original]
           : [];
-      const delta = Math.max(
-        -Math.min(...(peers.length ? peers.map((b) => b.startTime) : [ia.origStartTime])),
-        dt,
-      );
       const laneDelta =
         lane === undefined
           ? 0
           : lane - laneOf(original ?? ia.origMotion.find((b) => b.id === ia.blockId)!);
       const validLane = peers.every(
         (b) => laneOf(b) + laneDelta >= 0 && laneOf(b) + laneDelta < trackNames.length,
+      );
+      let moveDelta = dt;
+      if (ia.type === 'move' && snapEnabled && original) {
+        const destinationLane = laneOf(original) + (validLane ? laneDelta : 0);
+        const movingIds = new Set(peers.map((b) => b.id));
+        const snapCandidates = ia.origMedia
+          .filter((b) => !movingIds.has(b.id) && b.track === original.track && laneOf(b) === destinationLane)
+          .flatMap((b) => [
+            b.startTime + b.duration - original.startTime,
+            b.startTime - original.startTime - original.duration,
+          ]);
+        const closest = snapCandidates.reduce<number | null>(
+          (best, candidate) =>
+            Math.abs(candidate - rawDelta) < Math.abs((best ?? Infinity) - rawDelta)
+              ? candidate
+              : best,
+          null,
+        );
+        if (closest !== null && Math.abs(closest - rawDelta) * pxPerSec <= 14)
+          moveDelta = closest;
+      }
+      const delta = Math.max(
+        -Math.min(...(peers.length ? peers.map((b) => b.startTime) : [ia.origStartTime])),
+        moveDelta,
       );
       const update = <T extends MotionBlock | MediaBlock>(prev: T[]) =>
         prev.map((b) => {
@@ -426,10 +504,14 @@ export default function Editor({
   );
   const readyAt = (time: number) =>
     trackNames.every((_, lane) => {
-      const b = [...motionBlocks, ...overlayBlocks, ...videoMediaBlocks]
-        .filter((b) => laneOf(b) === lane && time >= b.startTime && time < b.startTime + b.duration)
-        .sort((a, b) => b.startTime - a.startTime)[0];
-      return (
+      const laneBlocks = [...motionBlocks, ...overlayBlocks, ...videoMediaBlocks]
+        .filter((b) => laneOf(b) === lane)
+        .sort((a, b) => a.startTime - b.startTime);
+      const b = laneBlocks.filter((b) => time >= b.startTime && time < b.startTime + b.duration).at(-1);
+      const next = b && laneBlocks.find((candidate) => candidate.startTime >= b.startTime + b.duration - 0.04);
+      const overlap = b && next ? crossfadeDuration(b, next) : 0;
+      const transitionReady = !next || !overlap || time < next.startTime - overlap || !!readyScenes[next.id + ':media'];
+      return transitionReady && (
         !b ||
         ('compId' in b
           ? !LIBRARY.find((c) => c.id === b.compId)?.imported ||
@@ -455,6 +537,7 @@ export default function Editor({
       playbackTime.current = time;
       setCurrentTime(time);
       setPlaying(false);
+      setPreviewSource(null);
       const frame = Math.max(0, time - (time === totalDuration ? 1 / FPS : 0));
       setSelectedId(
         [...videoMediaBlocks, ...motionBlocks, ...audioBlocks].find(
@@ -465,6 +548,7 @@ export default function Editor({
     [totalDuration, motionBlocks, videoMediaBlocks, audioBlocks],
   );
   const togglePlay = useCallback(() => {
+    setPreviewSource(null);
     if (playing) {
       seek(playbackTime.current);
       return;
@@ -558,12 +642,13 @@ export default function Editor({
 
   // Keyboard
   useEffect(() => {
+    if (!active || batch?.active) return;
     const onKey = (e: KeyboardEvent) => {
       const inEl =
         e.target instanceof HTMLElement &&
         (e.target.isContentEditable ||
           !!e.target.closest(
-            'input, textarea, select, button, summary, [role=separator], dialog[open]',
+            'input, textarea, select, button:not(.timeline-fade), summary, [role=separator], dialog[open]',
           ));
       if (e.defaultPrevented || inEl) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
@@ -591,8 +676,19 @@ export default function Editor({
         }
         if (e.key.toLowerCase() === 'l' && !e.repeat) setLoop((v) => !v);
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !inEl && selectedId) {
-        handleDelete(selectedId);
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !inEl) {
+        if (selectedFade) {
+          e.preventDefault();
+          updateMediaEffects(selectedFade.id, selectedFade.side === 'start'
+            ? { fadeIn: 0, blackFadeIn: 0 }
+            : { fadeOut: 0, blackFadeOut: 0 });
+          setSelectedFade(null);
+        } else if (selectedJoin) {
+          e.preventDefault();
+          clearJoin(selectedJoin.beforeId, selectedJoin.afterId);
+        } else if (selectedId) {
+          handleDelete(selectedId);
+        }
       }
       if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !inEl) {
         e.preventDefault();
@@ -605,7 +701,19 @@ export default function Editor({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [togglePlay, selectedId, saveHist, seek, currentTime, totalDuration, editSelected]);
+  }, [
+    active,
+    batch?.active,
+    togglePlay,
+    selectedId,
+    selectedJoin,
+    selectedFade,
+    saveHist,
+    seek,
+    currentTime,
+    totalDuration,
+    editSelected,
+  ]);
 
   // Preview wheel zoom
   const handlePreviewWheel = useCallback(
@@ -682,6 +790,7 @@ export default function Editor({
         .map((b) => b.startTime + b.duration),
     );
   const handleAddComp = (comp: Composition, time = laneEnd(activeLane), lane = activeLane) => {
+    setPreviewSource(null);
     const block: MotionBlock = {
       id: uid(),
       compId: comp.id,
@@ -696,7 +805,6 @@ export default function Editor({
     setCurrentTime(block.startTime);
     playbackTime.current = block.startTime;
     setPlaying(false);
-    setAddPanelTrack(null);
   };
   const moveLane = (id: string, lane: number) => {
     if (!Number.isInteger(lane) || lane < 0 || lane >= trackNames.length) return;
@@ -780,11 +888,11 @@ export default function Editor({
 
   const handleDoubleClick = (id: string, _track: Interaction['track']) => {
     handleDelete(id);
-    setAddPanelTrack(null);
   };
 
   const [mediaError, setMediaError] = useState('');
   const addMedia = (source: Source, time?: number, lane = activeLane) => {
+    setPreviewSource(null);
     setSources((current) =>
       current.some((s) => s.id === source.id) ? current : [...current, source],
     );
@@ -844,6 +952,70 @@ export default function Editor({
       }
     : null;
 
+  const selectedMediaBlock = [...overlayBlocks, ...audioBlocks, ...videoMediaBlocks].find(
+    (block) => block.id === selectedId,
+  );
+  const updateMediaEffects = (id: string, patch: Partial<MediaBlock>) => {
+    const update = (items: MediaBlock[]) =>
+      items.map((item) => (item.id === id ? { ...item, ...patch } : item));
+    setOverlayBlocks(update);
+    setAudioBlocks(update);
+    setVideoMediaBlocks(update);
+  };
+  const clearJoin = (beforeId: string, afterId: string) => {
+    updateMediaEffects(beforeId, { fadeOut: 0, blackFadeOut: 0 });
+    updateMediaEffects(afterId, { fadeIn: 0, blackFadeIn: 0 });
+    setSelectedJoin(null);
+  };
+  const resizeJoin = (before: MediaBlock, after: MediaBlock, duration: number) => {
+    const value = Math.min(before.duration, after.duration, Math.max(1 / FPS, Math.round(duration * FPS) / FPS));
+    if (before.fadeOut) updateMediaEffects(before.id, { fadeOut: value });
+    if (before.blackFadeOut) updateMediaEffects(before.id, { blackFadeOut: value });
+    if (after.fadeIn) updateMediaEffects(after.id, { fadeIn: value });
+    if (after.blackFadeIn) updateMediaEffects(after.id, { blackFadeIn: value });
+  };
+  const resizeClipFade = (block: MediaBlock, side: 'start' | 'end', duration: number) => {
+    const value = Math.min(block.duration, Math.max(1 / FPS, Math.round(duration * FPS) / FPS));
+    if (side === 'start') {
+      updateMediaEffects(block.id, { ...(block.fadeIn ? { fadeIn: value } : {}), ...(block.blackFadeIn ? { blackFadeIn: value } : {}) });
+    } else {
+      updateMediaEffects(block.id, { ...(block.fadeOut ? { fadeOut: value } : {}), ...(block.blackFadeOut ? { blackFadeOut: value } : {}) });
+    }
+  };
+  const applyClipEffect = (effectId: string, block: MediaBlock, side: 'start' | 'end') => {
+    const patch = clipEffectPatch(effectId, block, side);
+    if (!patch) {
+      setEditError('This effect is not available for the selected clip.');
+      return;
+    }
+    updateMediaEffects(block.id, patch);
+    setSelectedJoin(null);
+    const fade = 'fadeIn' in patch || 'fadeOut' in patch || 'blackFadeIn' in patch || 'blackFadeOut' in patch;
+    setSelectedFade(fade ? { id: block.id, side } : null);
+    setSelectedId(fade ? null : block.id);
+    setEditError('');
+  };
+  const dropOnMedia = (event: React.DragEvent, block: MediaBlock, side: 'start' | 'end') => {
+    const effectId = event.dataTransfer.getData('application/x-cavalry-clip-effect');
+    if (effectId) applyClipEffect(effectId, block, side);
+  };
+  const dropBetweenMedia = (event: React.DragEvent, before: MediaBlock, after: MediaBlock) => {
+    const effectId = event.dataTransfer.getData('application/x-cavalry-clip-effect');
+    if (!['fade-to-black', 'fade-from-black', 'crossfade', 'audio-fade-in', 'audio-fade-out'].includes(effectId)) return;
+    const beforePatch = ['fade-from-black', 'audio-fade-in'].includes(effectId)
+      ? null : clipEffectPatch(effectId, before, 'end');
+    const afterPatch = effectId === 'audio-fade-out'
+      ? null : clipEffectPatch(effectId, after, 'start');
+    if (!beforePatch && !afterPatch) return;
+    updateMediaEffects(before.id, { fadeOut: 0, blackFadeOut: 0, ...beforePatch });
+    updateMediaEffects(after.id, { fadeIn: 0, blackFadeIn: 0, ...afterPatch });
+    setSelectedJoin({ beforeId: before.id, afterId: after.id });
+    setSelectedFade(null);
+    setSelectedId(null);
+    setEditError('');
+  };
+  const hasProperties = !!((selectedComp && selectedBlock) || selectedMediaBlock);
+
   // Active blocks at currentTime (for playback preview)
   const activeMotion =
     motionBlocks.find(
@@ -884,6 +1056,21 @@ export default function Editor({
   const mediaSource = (b: MediaBlock) => b.source ?? sources.find((s) => s.name === b.name);
   const viewTime =
     !playing && currentTime >= totalDuration ? Math.max(0, currentTime - 1 / FPS) : currentTime;
+  const crossfadeIn = new Map<string, number>();
+  const crossfadeOut = new Set<string>();
+  for (const lane of trackNames.keys()) {
+    const clips = [...motionBlocks, ...overlayBlocks, ...videoMediaBlocks]
+      .filter((b) => laneOf(b) === lane)
+      .sort((a, b) => a.startTime - b.startTime);
+    for (let i = 1; i < clips.length; i++) {
+      if ('compId' in clips[i - 1] || 'compId' in clips[i]) continue;
+      const overlap = crossfadeDuration(clips[i - 1], clips[i]);
+      if (overlap) {
+        crossfadeIn.set(clips[i].id, overlap);
+        crossfadeOut.add(clips[i - 1].id);
+      }
+    }
+  }
   const candidates: (MotionBlock | MediaBlock)[] = [
     ...motionBlocks,
     ...overlayBlocks,
@@ -892,10 +1079,29 @@ export default function Editor({
 
   // One visible clip per lane; the uppermost track is drawn last.
   const visible = trackNames.flatMap((_, lane) => {
+    const laneVisuals = [...motionBlocks, ...overlayBlocks, ...videoMediaBlocks]
+      .filter((b) => laneOf(b) === lane)
+      .sort((a, b) => a.startTime - b.startTime);
     const block = candidates
       .filter((b) => laneOf(b) === lane)
       .sort((a, b) => b.startTime - a.startTime)[0];
-    return block ? [block] : [];
+    const loadingPrevious = block && !('compId' in block) && !readyScenes[block.id + ':media']
+      ? [...overlayBlocks, ...videoMediaBlocks].find((b) =>
+          laneOf(b) === lane && Math.abs(b.startTime + b.duration - block.startTime) < 0.04)
+      : null;
+    if (loadingPrevious) return [loadingPrevious];
+    const incoming = [...overlayBlocks, ...videoMediaBlocks].find((b) => {
+      const overlap = crossfadeIn.get(b.id) ?? 0;
+      return overlap && laneOf(b) === lane && viewTime >= b.startTime - overlap && viewTime < b.startTime;
+    });
+    if (block) return incoming ? [block, incoming] : [block];
+    const next = laneVisuals.find((b) => b.startTime > viewTime);
+    const previous = next && laneVisuals.find((b) =>
+      b.startTime + b.duration <= viewTime &&
+      next.startTime - b.startTime - b.duration > 0 &&
+      next.startTime - b.startTime - b.duration <= 0.04 &&
+      viewTime < next.startTime);
+    return previous ? incoming ? [previous, incoming] : [previous] : [];
   });
   const upcoming = trackNames.flatMap((_, lane) => {
     const block = [...motionBlocks, ...overlayBlocks, ...videoMediaBlocks]
@@ -908,7 +1114,35 @@ export default function Editor({
       .sort((a, b) => a.startTime - b.startTime)[0];
     return block ? [block] : [];
   });
-  const prepared = [...visible, ...upcoming.filter((b) => !visible.some((v) => v.id === b.id))];
+  const prepared = [...visible, ...[...candidates, ...upcoming].filter((b) => !visible.some((v) => v.id === b.id))]
+    .filter((b, i, items) => items.findIndex((item) => item.id === b.id) === i);
+  const libraryPreview = previewSource ? (
+    <div
+      className="composition-stack library-canvas-preview"
+      style={{
+        aspectRatio: ASPECT[resolution].ratio,
+        width:
+          'min(100%, calc((100cqh - 32px) * ' +
+          (resolution === 'portrait' ? 9 / 16 : resolution === 'square' ? 1 : 16 / 9) +
+          '))',
+      }}
+    >
+      {previewSource.type === 'music' && (
+        <div className="library-canvas-audio">
+          <I.Music />
+          <span>{previewSource.name}</span>
+        </div>
+      )}
+      <MediaPreview
+        key={previewSource.id}
+        source={previewSource}
+        time={0}
+        playing
+        speed={1}
+        onToggle={() => setPreviewSource(null)}
+      />
+    </div>
+  ) : null;
   const mediaView = prepared.some(
     (b) => !('compId' in b) || LIBRARY.find((c) => c.id === b.compId)?.imported,
   ) ? (
@@ -929,7 +1163,14 @@ export default function Editor({
           key={b.id}
           style={{
             visibility: visible.some((v) => v.id === b.id) ? 'visible' : 'hidden',
-            zIndex: laneOf(b) + 1,
+            zIndex: laneOf(b) * 2 + 1 + (!('compId' in b) && viewTime < b.startTime ? 1 : 0),
+            opacity: 'compId' in b || viewTime >= b.startTime + b.duration ? 1 : viewTime < b.startTime
+              ? Math.max(0, Math.min(1, (viewTime - b.startTime + (crossfadeIn.get(b.id) ?? 0)) / (crossfadeIn.get(b.id) ?? 1)))
+              : fadeLevel({ ...b, fadeIn: crossfadeIn.has(b.id) ? 0 : b.fadeIn, fadeOut: crossfadeOut.has(b.id) ? 0 : b.fadeOut }, viewTime - b.startTime),
+            filter:
+              'compId' in b
+                ? undefined
+                : `brightness(${(b.brightness ?? 1) * (viewTime >= b.startTime + b.duration ? 1 : fadeLevel({ fadeIn: b.blackFadeIn, fadeOut: b.blackFadeOut, duration: b.duration }, viewTime - b.startTime))}) contrast(${b.contrast ?? 1}) saturate(${b.saturation ?? 1})`,
             pointerEvents: visible.at(-1)?.id === b.id ? 'auto' : 'none',
           }}
           aria-hidden={!visible.some((v) => v.id === b.id)}
@@ -962,9 +1203,12 @@ export default function Editor({
             <MediaPreview
               onReady={(ready) => sceneReady(b.id + ':media', ready)}
               source={mediaSource(b)}
-              time={(b.sourceOffset ?? 0) + Math.max(0, viewTime - b.startTime)}
-              playing={playing && renderReady && visible.some((v) => v.id === b.id)}
+              time={(b.sourceOffset ?? 0) + (viewTime >= b.startTime + b.duration
+                ? Math.max(0, b.duration - 0.001)
+                : Math.max(0, viewTime - b.startTime))}
+              playing={playing && renderReady && viewTime >= b.startTime && viewTime < b.startTime + b.duration && visible.some((v) => v.id === b.id)}
               muted={b.muted}
+              volume={(b.volume ?? 1) * fadeLevel(b, viewTime - b.startTime)}
               speed={speed}
               onToggle={togglePlay}
             />
@@ -987,6 +1231,7 @@ export default function Editor({
           currentTime < b.startTime + b.duration
         }
         speed={speed}
+        volume={(b.volume ?? 1) * fadeLevel(b, currentTime - b.startTime)}
         audioOnly
       />
     ));
@@ -1022,23 +1267,52 @@ export default function Editor({
   };
   const dialogs = (
     <Fragment key="workspace-dialogs">
-      {importOpen && (
+      {active && importOpen && (
         <ImportDialog onClose={() => setImportOpen(false)} onImported={handleImported} />
       )}
     </Fragment>
   );
+  if (mobile && batch?.active)
+    return (
+      <>
+        <WorkspaceTopbar
+          navigation={workspaceBar}
+          tabs={
+            <WorkspaceNavigation>
+              <button aria-label="Home" onClick={() => workspace.navigate('home')}>
+                <I.Home />
+              </button>
+              <button onClick={() => workspace.navigate('files')}>Files</button>
+              <button onClick={batch.onStudio}>Studio</button>
+              <button
+                aria-current={batch.mode === 'batch' ? 'page' : undefined}
+                onClick={workspace.openBatch}
+              >
+                Export
+              </button>
+            </WorkspaceNavigation>
+          }
+        >
+          {batch.action}
+        </WorkspaceTopbar>
+        {batch.content}
+        {batch.properties}
+        {dialogs}
+      </>
+    );
   if (mobile)
     return (
       <>
         {audioView}
-        {(mediaError || localMedia.error || editError || assistant.error) && (
-          <Toast message={mediaError || localMedia.error || editError || assistant.error} />
+        {active && (mediaError || projectMedia.error || editError || assistant.error) && (
+          <Toast message={mediaError || projectMedia.error || editError || assistant.error} />
         )}
         <MobileEditor
           sources={availableSources}
           onImportMedia={(files) => importFiles(files, currentTime, activeLane)}
           onAddSource={(source) => addMedia(source)}
           onAudioAction={audioAction}
+          onMediaEffects={updateMediaEffects}
           activeLane={activeLane}
           onSelectLane={setActiveLane}
           onMoveLane={moveLane}
@@ -1086,8 +1360,8 @@ export default function Editor({
   return (
     <>
       {audioView}
-      {(mediaError || localMedia.error || editError || assistant.error) && (
-        <Toast message={mediaError || localMedia.error || editError || assistant.error} />
+      {active && (mediaError || projectMedia.error || editError || assistant.error) && (
+        <Toast message={mediaError || projectMedia.error || editError || assistant.error} />
       )}
       <div
         className="studio-shell"
@@ -1096,14 +1370,43 @@ export default function Editor({
         }}
         onDrop={handleAppDrop}
       >
-        <WorkspaceTopbar navigation={workspaceBar} onImport={() => setImportOpen(true)}>
-          <button onClick={() => importInputRef.current?.click()}>
-            <I.Upload /> Import
-          </button>
-          <button className="export-primary" onClick={openExport}>
-            Export
-          </button>
-        </WorkspaceTopbar>
+        {active && (
+          <WorkspaceTopbar
+            navigation={workspaceBar}
+            onImport={() => setImportOpen(true)}
+            tabs={
+              <WorkspaceNavigation>
+                <button aria-label="Home" title="Home" onClick={() => workspace.navigate('home')}>
+                  <I.Home />
+                </button>
+                <button onClick={() => workspace.navigate('files')}>Files</button>
+                <button
+                  aria-current={!batch?.active ? 'page' : undefined}
+                  onClick={batch?.onStudio}
+                >
+                  Studio
+                </button>
+                <button
+                  aria-current={batch?.active && batch.mode === 'batch' ? 'page' : undefined}
+                  onClick={workspace.openBatch}
+                >
+                  Export
+                </button>
+              </WorkspaceNavigation>
+            }
+          >
+            <button onClick={() => importInputRef.current?.click()}>
+              <I.Upload /> Import
+            </button>
+            {batch?.active && batch.mode === 'batch' ? (
+              batch.action
+            ) : (
+              <button className="export-primary" onClick={openExport}>
+                Render
+              </button>
+            )}
+          </WorkspaceTopbar>
+        )}
         {playing && !renderReady && (
           <div className="preview-loading" role="status">
             Preparing compositions…
@@ -1114,7 +1417,17 @@ export default function Editor({
           <DockPanel side="left">
             <LibrarySidebar
               importInputRef={importInputRef}
-              onAdd={handleAddComp}
+              onAdd={
+                batch?.active && batch.mode === 'batch'
+                  ? (comp) => batch.addSource(comp.id)
+                  : handleAddComp
+              }
+              onChooseComposition={
+                batch?.active && batch.mode === 'batch'
+                  ? (id) => batch.addSource('project:' + id)
+                  : undefined
+              }
+              disabled={batch?.active ? batch.locked : false}
               sources={availableSources}
               canDeleteSource={(id) => sources.some((s) => s.id === id)}
               onImportSources={(ss) => setSources((p) => [...p, ...ss])}
@@ -1135,11 +1448,19 @@ export default function Editor({
                 setSources((p) => p.filter((s) => s.id !== id));
               }}
               onAddSource={(s) => addMedia(s)}
+              onPreviewSource={(s) => {
+                setPlaying(false);
+                setPreviewSource((current) => (current?.id === s.id ? null : s));
+              }}
+              previewSourceId={previewSource?.id}
+              onApplyClipEffect={(id) => selectedMediaBlock
+                ? applyClipEffect(id, selectedMediaBlock, 'end')
+                : setEditError('Select a video or audio clip, or drag the effect onto one.')}
             />
           </DockPanel>
 
-          <div className="studio-center-panel">
-            <div className="desktop-format-bar" role="group" aria-label="Project format">
+          <div className="studio-center-panel" data-batch={batch?.active || undefined}>
+            <AnimatedSelection className="desktop-format-bar" label="Project format">
               {(['landscape', 'portrait', 'square'] as Resolution[]).map((r) => (
                 <button
                   key={r}
@@ -1157,14 +1478,13 @@ export default function Editor({
                     setOutputFormat(r);
                   }}
                 >
-                  <span className={'format-icon ' + r} />
                   <span className="format-ratio">
                     {r === 'landscape' ? '16:9' : r === 'portrait' ? '9:16' : '1:1'}
                   </span>
                 </button>
               ))}
-            </div>
-            {mediaView || !previewComp || previewComp.imported ? (
+            </AnimatedSelection>
+            {libraryPreview || mediaView || !previewComp || previewComp.imported ? (
               <div
                 className="desktop-live viewport-drop-host"
                 ref={previewRef}
@@ -1178,7 +1498,8 @@ export default function Editor({
                     transform: `translate(${previewOffset.x}px, ${previewOffset.y}px) scale(${previewScale})`,
                   }}
                 >
-                  {mediaView ||
+                  {libraryPreview ||
+                    mediaView ||
                     (previewComp ? (
                       <LivePreview
                         dropTarget={viewportDrop}
@@ -1348,14 +1669,7 @@ export default function Editor({
                           gap: 8,
                         }}
                       >
-                        <i
-                          className="fa fa-picture-o"
-                          style={{
-                            fontSize: 32,
-                            color: '#4fbd7e',
-                            opacity: 0.5,
-                          }}
-                        />
+                        <I.Img />
                         <span
                           style={{
                             fontSize: 13,
@@ -1441,7 +1755,7 @@ export default function Editor({
                           padding: '3px 8px',
                         }}
                       >
-                        <i className="fa fa-music" style={{ fontSize: 10, color: '#7a7f93' }} />
+                        <I.Music />
                         <span
                           style={{
                             fontSize: 10,
@@ -1510,6 +1824,7 @@ export default function Editor({
             )}
             {/* Play controls */}
             <div
+              hidden={batch?.active}
               className="timeline-resize-handle"
               role="separator"
               aria-label="Timeline height"
@@ -1545,12 +1860,12 @@ export default function Editor({
                 }
               }}
               onDoubleClick={() =>
-                setTimelineHeight((h) => (h === 0 ? DEFAULT_TIMELINE_HEIGHT : 0))
+                resizeTimeline(timelineHeight === 0 ? DEFAULT_TIMELINE_HEIGHT : 0)
               }
             >
               <span />
             </div>
-            <div className="studio-timeline-card">
+            <div className="studio-timeline-card" hidden={batch?.active}>
               <PlayControls
                 tools={
                   <div
@@ -1565,7 +1880,7 @@ export default function Editor({
                       disabled={!canSplit}
                       onClick={() => editSelected(true)}
                     >
-                      <i className="fa fa-scissors" aria-hidden="true" />
+                      <I.Scissors />
                     </button>
                     <button
                       aria-label="Duplicate selection"
@@ -1573,7 +1888,7 @@ export default function Editor({
                       disabled={!editSelection}
                       onClick={() => editSelected(false)}
                     >
-                      <i className="fa fa-clone" aria-hidden="true" />
+                      <I.Copy />
                     </button>
                     <button
                       title="Snapping"
@@ -1610,36 +1925,47 @@ export default function Editor({
               />
               <nav className="composition-navigation" aria-label="Project compositions">
                 <div className="composition-tabs">
-                  {workspace.compositions.map((composition) => (
-                    <button
-                      key={composition.id}
-                      aria-pressed={composition.id === workspace.activeComposition}
-                      title={composition.name}
-                      disabled={workspace.busy}
-                      onClick={() => workspace.openComposition(composition.id)}
-                      ref={(element) => {
-                        if (element && composition.id === workspace.activeComposition)
-                          element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-                      }}
-                    >
-                      <I.Composition />
-                      <span>{composition.name}</span>
-                    </button>
-                  ))}
+                  {workspace.compositions
+                    .filter(
+                      (composition) => !workspace.closedCompositionIds.includes(composition.id),
+                    )
+                    .map((composition) => (
+                      <div
+                        className="composition-tab-item"
+                        data-active={composition.id === workspace.activeComposition}
+                        key={composition.id}
+                      >
+                        <button
+                          aria-pressed={composition.id === workspace.activeComposition}
+                          title={composition.name}
+                          disabled={workspace.busy}
+                          onClick={() => workspace.openComposition(composition.id)}
+                          ref={(element) => {
+                            if (element && composition.id === workspace.activeComposition)
+                              element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                          }}
+                        >
+                          <I.Composition />
+                          <span>{composition.name}</span>
+                        </button>
+                        <IconButton
+                          className="composition-tab-close"
+                          label={'Close ' + composition.name}
+                          disabled={workspace.busy}
+                          onClick={() => workspace.closeComposition(composition.id)}
+                        >
+                          <I.Close />
+                        </IconButton>
+                      </div>
+                    ))}
                 </div>
                 <IconButton
+                  className="new-composition"
                   label="New composition"
                   disabled={workspace.busy}
                   onClick={workspace.createComposition}
                 >
                   <I.Plus />
-                </IconButton>
-                <IconButton
-                  label="Delete active composition"
-                  disabled={workspace.busy || !workspace.activeComposition}
-                  onClick={() => workspace.deleteComposition(workspace.activeComposition)}
-                >
-                  <I.Trash />
                 </IconButton>
               </nav>
 
@@ -1664,12 +1990,28 @@ export default function Editor({
                   videoMediaBlocks={videoMediaBlocks}
                   currentTime={currentTime}
                   selectedId={selectedId}
+                  selectedJoin={selectedJoin}
+                  selectedFade={selectedFade}
                   pxPerSec={pxPerSec}
                   onSeek={seek}
                   onStartInteraction={handleStartInteraction}
-                  onSelectBlock={setSelectedId}
+                  onSelectBlock={(id) => { setSelectedJoin(null); setSelectedFade(null); setSelectedId(id); }}
+                  onSelectJoin={(before, after) => {
+                    setSelectedJoin({ beforeId: before.id, afterId: after.id });
+                    setSelectedFade(null);
+                    setSelectedId(null);
+                  }}
+                  onResizeJoin={resizeJoin}
+                  onSelectFade={(block, side) => {
+                    setSelectedFade({ id: block.id, side });
+                    setSelectedJoin(null);
+                    setSelectedId(null);
+                  }}
+                  onResizeFade={resizeClipFade}
                   onDoubleClickBlock={handleDoubleClick}
                   onDropAsset={dropAsset}
+                  onDropOnMedia={dropOnMedia}
+                  onDropBetweenMedia={dropBetweenMedia}
                   onWheelZoom={handleTimelineWheel}
                   scrollRef={timelineScrollRef}
                 />
@@ -1679,20 +2021,6 @@ export default function Editor({
                   role="group"
                   aria-label="Timeline zoom"
                 >
-                  <button
-                    aria-label="Zoom out timeline"
-                    title="Zoom out timeline"
-                    onClick={() => zoomTimeline(timelineZoom / 1.25)}
-                  >
-                    −
-                  </button>
-                  <button
-                    aria-label="Zoom in timeline"
-                    title="Zoom in timeline"
-                    onClick={() => zoomTimeline(timelineZoom * 1.25)}
-                  >
-                    +
-                  </button>
                   <button
                     aria-label="Reset timeline zoom to show all clips"
                     title="Show all clips"
@@ -1711,16 +2039,17 @@ export default function Editor({
                 </div>
               </div>
             </div>
+            {batch && (
+              <div className="studio-batch-panel" hidden={!batch.active}>
+                {batch.content}
+              </div>
+            )}
           </div>
-
-          {/* Right panel */}
-          {((selectedComp && selectedBlock) ||
-            [...overlayBlocks, ...audioBlocks, ...videoMediaBlocks].some(
-              (b) => b.id === selectedId,
-            ) ||
-            addPanelTrack) && (
+          {(hasProperties || (batch?.active && batch.properties)) && (
             <DockPanel side="right">
-              {selectedComp && selectedBlock ? (
+              {batch?.active && batch.properties ? (
+                batch.properties
+              ) : selectedComp && selectedBlock ? (
                 <BlockEditor
                   block={selectedBlock}
                   comp={selectedComp}
@@ -1728,9 +2057,7 @@ export default function Editor({
                   onClose={() => setSelectedId(null)}
                   onDelete={() => handleDelete()}
                 />
-              ) : [...overlayBlocks, ...audioBlocks, ...videoMediaBlocks].some(
-                  (b) => b.id === selectedId,
-                ) ? (
+              ) : selectedMediaBlock ? (
                 <InspectorPanel
                   className="media-properties"
                   title="Properties"
@@ -1740,120 +2067,35 @@ export default function Editor({
                     </IconButton>
                   }
                 >
-                  {[...overlayBlocks, ...audioBlocks, ...videoMediaBlocks]
-                    .filter((b) => b.id === selectedId)
-                    .map((b) => (
-                      <div key={b.id}>
-                        <h3>{b.name}</h3>
-                        <p>Start · {b.startTime.toFixed(2)} s</p>
-                        <p>Duration · {b.duration.toFixed(2)} s</p>
-                        <label>
-                          Track
-                          <select
-                            value={laneOf(b)}
-                            onChange={(e) => moveLane(b.id, Number(e.target.value))}
-                          >
-                            {trackNames.map((name, i) => (
-                              <option key={i} value={i}>
-                                {name}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <AudioProperties
-                          block={b}
-                          source={mediaSource(b)}
-                          onAction={(action) => audioAction(b.id, action)}
-                        />
-                        <button onClick={() => handleDelete(b.id)}>Remove clip</button>
-                      </div>
-                    ))}
+                  <div>
+                    <h3>{selectedMediaBlock.name}</h3>
+                    <p>Start · {selectedMediaBlock.startTime.toFixed(2)} s</p>
+                    <p>Duration · {selectedMediaBlock.duration.toFixed(2)} s</p>
+                    <label>
+                      Track
+                      <select
+                        value={laneOf(selectedMediaBlock)}
+                        onChange={(e) => moveLane(selectedMediaBlock.id, Number(e.target.value))}
+                      >
+                        {trackNames.map((name, i) => (
+                          <option key={i} value={i}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <ClipEffects
+                      block={selectedMediaBlock}
+                      onChange={(patch) => updateMediaEffects(selectedMediaBlock.id, patch)}
+                    />
+                    <AudioProperties
+                      block={selectedMediaBlock}
+                      source={mediaSource(selectedMediaBlock)}
+                      onAction={(action) => audioAction(selectedMediaBlock.id, action)}
+                    />
+                    <button onClick={() => handleDelete(selectedMediaBlock.id)}>Remove clip</button>
+                  </div>
                 </InspectorPanel>
-              ) : addPanelTrack ? (
-                <aside className="inspector-panel">
-                  <div className="inspector-heading">
-                    <h2>Add to {addPanelTrack === 'video' ? 'Video' : 'Overlay'}</h2>
-                    <IconButton label="Close library" onClick={() => setAddPanelTrack(null)}>
-                      <I.Close />
-                    </IconButton>
-                  </div>
-                  <div className="inspector-content">
-                    {CATEGORIES.filter((cat) => CAT_TARGET[cat] === addPanelTrack).map((cat) => (
-                      <div key={cat}>
-                        <div
-                          style={{
-                            padding: '8px 8px 0',
-                            fontSize: 9,
-                            fontWeight: 700,
-                            color: 'var(--color-text-muted)',
-                            letterSpacing: '0.08em',
-                            textTransform: 'uppercase',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 5,
-                          }}
-                        >
-                          <div
-                            style={{
-                              width: 5,
-                              height: 5,
-                              borderRadius: 1,
-                              background: CAT_COLORS[cat],
-                            }}
-                          />
-                          {cat}
-                        </div>
-                        <div
-                          style={{
-                            padding: '4px 8px 6px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 3,
-                          }}
-                        >
-                          {LIBRARY.filter((c) => c.category === cat).map((comp) => (
-                            <div
-                              key={comp.id}
-                              onClick={() => handleAddComp(comp)}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                borderRadius: 5,
-                                cursor: 'pointer',
-                                background: comp.color + '0f',
-                                borderLeft: `3px solid ${comp.color}`,
-                                border: `1px solid ${comp.color}33`,
-                                borderLeftWidth: 3,
-                                borderLeftColor: comp.color,
-                                minHeight: 36,
-                                padding: '0 8px',
-                                transition: 'background 0.08s',
-                              }}
-                              onMouseEnter={(e) =>
-                                (e.currentTarget.style.background = comp.color + '22')
-                              }
-                              onMouseLeave={(e) =>
-                                (e.currentTarget.style.background = comp.color + '0f')
-                              }
-                            >
-                              <div style={{ flex: 1, padding: '6px 0' }}>
-                                <div
-                                  style={{
-                                    fontSize: 12,
-                                    color: 'var(--color-text)',
-                                  }}
-                                >
-                                  {comp.folder ? comp.folder + ' / ' : ''}
-                                  {comp.name}
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </aside>
               ) : null}
             </DockPanel>
           )}

@@ -1,20 +1,28 @@
 # Cavalry Export
 
-Cavalry Export is a web Studio for editing motion templates, arranging media on a timeline, and rendering videos. The Windows desktop app signs in to the same account and synchronizes cloud files with a local folder.
+Cavalry Export is a web Studio for editing motion templates, arranging media and rendering videos. A single cloud server stores projects and media and performs final video rendering. **CavalryExport Desktop** synchronizes cloud files with a local Windows folder; it never renders video locally.
 
-## Development
+## Development and validation
 
-Use `Demarrer.cmd` or `npm run dev` to start the local web app. Run `npm test` for server tests, `npm run typecheck` for TypeScript, and `npm run build` for the production frontend. The current Windows installer is built with `npm run package:app`.
+Use `Demarrer.cmd` or `npm run dev` for local development. `npm start` starts the server after a production build. Node.js 22 is the runtime.
 
-`node_modules/` is a local development install and is ignored by Git. It contains the frontend, desktop packaging, test, database, media-rendering, and native companion dependencies; it is not copied into the cloud desktop package. The local/self-hosted and browser-test workflows still use some server-side packages. Keep dependencies in sync with `package.json` using `npm install` rather than deleting individual folders from `node_modules`.
+- `npm run lint`
+- `npm run typecheck`
+- `npm run format:check`
+- `npm test`
+- `npm run test:browser`
+- `npm run build`
+- `npm audit`
 
-## Hermes
+Build the Windows client with `npm run package:app`. Server dependencies are not copied into its application package. package.json and package-lock.json define dependencies; node_modules is an ignored local installation.
 
-Cavalry exposes an authenticated MCP endpoint at `/api/hermes/mcp`. In **Account → Assistants**, create a revocable connection and add its configuration to an existing Hermes instance. Cavalry does not install or manage Hermes, its dashboard, a model, or a container engine. See [HERMES-MCP.md](HERMES-MCP.md).
+Hermes is external. Create a scoped, revocable connection in **Account → Assistants**, then configure its MCP endpoint in your Hermes instance. Cavalry does not install or manage Hermes.
 
 ## Documentation
 
-- [Desktop app](desktop/README.md)
-- [Cloud setup](CLOUD-SETUP.md)
-- [Self-hosting](SELF-HOSTED.md)
 - [Architecture](ARCHITECTURE.md)
+- [Cloud setup](CLOUD-SETUP.md)
+- [Desktop app](DESKTOP.md)
+- [Desktop sign-in](CENTRAL-LOGIN.md)
+- [Hermes MCP](HERMES-MCP.md)
+- [Migration and data preservation](CLOUD-MIGRATION.md)

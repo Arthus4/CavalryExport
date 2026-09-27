@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { accountProjectRepository } from '../server/account-projects.mjs';
-import { migrate, projectRepository } from '../server/byoc/postgres.mjs';
-import { hash } from '../server/byoc/http.mjs';
+import { migrate, projectRepository } from '../server/database.mjs';
+import { hash } from '../server/http.mjs';
 const day = 86400000;
 const document = () => ({ id: randomUUID(), name: 'Keep me', updatedAt: 1, sources: [] });
 
@@ -73,5 +73,27 @@ test('node trash keeps documents restorable and clears expired history', async (
     await assert.rejects(repo.save('alice', p, null));
   } finally {
     await db.close();
+  }
+});
+
+test('empty trash permanently removes only the account’s trashed project documents', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'cavalry-empty-trash-'));
+  const repo = accountProjectRepository(dir);
+  try {
+    const removed = document();
+    const kept = document();
+    const other = document();
+    const a = await repo.save('alice', removed, null);
+    await repo.save('alice', kept, null);
+    const b = await repo.save('bob', other, null);
+    await repo.remove('alice', removed.id, a.revision);
+    await repo.remove('bob', other.id, b.revision);
+    assert.deepEqual(await repo.emptyTrash('alice'), [removed.id]);
+    assert.deepEqual(await repo.listTrash('alice'), []);
+    assert.equal((await repo.list('alice')).length, 1);
+    assert.equal((await repo.listTrash('bob')).length, 1);
+    await assert.rejects(readFile(join(dir, hash('alice'), removed.id + '.json')));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

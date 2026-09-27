@@ -7,9 +7,7 @@ async function fixture(page: Page) {
       json: { email: 'ui@example.test', owner: true, configured: true },
     }),
   );
-  await page.route('**/api/deployment', (r) =>
-    r.fulfill({ json: { mode: 'standalone', projectStorage: 'local' } }),
-  );
+  await page.route('**/api/deployment', (r) => r.fulfill({ json: { mode: 'cloud', cloud: true } }));
   await page.route('**/api/templates', (r) => r.fulfill({ json: [] }));
   await page.route('**/api/auth/profile', (r) =>
     r.fulfill({
@@ -49,25 +47,32 @@ test('shared headers, keyboard menu and account/admin layouts work in both theme
 }) => {
   await fixture(page);
   await page.setViewportSize({ width: 1200, height: 800 });
-  await page.goto('/');
+  await page.goto('/?app=1');
   const trigger = page.getByLabel('Settings', { exact: true });
   await trigger.focus();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('menuitem', { name: 'Administration' })).toBeFocused();
+  await expect(page.getByRole('menuitem', { name: 'Light mode' })).toBeFocused();
   await page.keyboard.press('End');
   await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
   await expect(page.getByRole('menu')).toBeHidden();
   await trigger.click();
-  await page.getByRole('heading', { name: 'Your projects' }).click();
+  await page.getByRole('heading', { name: 'Start creating' }).click();
   await expect(page.getByRole('menu')).toBeHidden();
   for (const theme of ['dark', 'light']) {
-    if (theme === 'light')
-      await page.getByRole('button', { name: 'Switch to light theme' }).click();
+    if (theme === 'light') {
+      await page.getByLabel('Settings', { exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Light mode' }).click();
+    }
     const homeHeader = await page.locator('.ui-header').boundingBox();
     await trigger.click();
     await page.getByRole('menuitem', { name: 'My account' }).click();
+    await page
+      .locator('.account-profile-row')
+      .filter({ has: page.getByText('Name', { exact: true }) })
+      .getByRole('button', { name: 'Edit', exact: true })
+      .click();
     await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Design fixture');
     expect(await page.locator('.ui-header').boundingBox()).toEqual(homeHeader);
     await page.screenshot({
@@ -96,6 +101,18 @@ test('shared headers, keyboard menu and account/admin layouts work in both theme
       path: '.cache/ui-admin-' + theme + '.png',
       fullPage: true,
     });
+    await page.getByRole('button', { name: 'Manage client@example.test' }).click();
+    await expect(
+      page.getByRole('navigation', { name: 'Client sections' }).getByRole('button'),
+    ).toHaveText(['Templates', 'Assistants', 'Access']);
+    await expect(page.getByRole('region', { name: 'Templates' })).toContainText(
+      'Internal backgrounds',
+    );
+    await expect(page.getByText('Teams & requests', { exact: true })).toHaveCount(0);
+    await page
+      .getByRole('navigation', { name: 'Administration navigation' })
+      .getByRole('button', { name: 'Clients' })
+      .click();
     await page.getByRole('button', { name: 'Invite client', exact: true }).click();
     await expect(page.getByLabel('Client email', { exact: true })).toBeFocused();
     await page.setViewportSize({ width: 320, height: 650 });
@@ -106,7 +123,7 @@ test('shared headers, keyboard menu and account/admin layouts work in both theme
       path: '.cache/ui-admin-mobile-' + theme + '.png',
       fullPage: true,
     });
-    await page.getByRole('button', { name: 'Back to workspace' }).click();
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
     await page.setViewportSize({ width: 1200, height: 800 });
   }
 });
@@ -119,7 +136,7 @@ test('minimal credentials retain accessible names and round gaps; notifications 
     r.fulfill({ json: { email: null, configured: true } }),
   );
   await page.setViewportSize({ width: 520, height: 620 });
-  await page.goto('/');
+  await page.goto('/?app=1');
   const email = page.getByLabel('Email address'),
     password = page.getByLabel('Password', { exact: true });
   await expect(email).toBeVisible();
@@ -143,41 +160,9 @@ test('minimal credentials retain accessible names and round gaps; notifications 
   await expect(notice).toHaveCount(0);
 });
 
-test('companion recovery returns to login and reports logout failures', async ({ page }) => {
-  await page.addInitScript(() => {
-    if (!sessionStorage.getItem('fixture-initialized')) {
-      sessionStorage.setItem('cavalry-local-workspace', 'true');
-      sessionStorage.setItem('fixture-initialized', 'true');
-    }
-  });
-  await page.route('http://127.0.0.1:47831/**', (r) => r.abort());
-  await page.route('**/api/auth/session', (r) =>
-    r.fulfill({ json: { email: null, configured: true } }),
-  );
-  let attempts = 0;
-  await page.route('**/api/auth/logout', (r) => {
-    attempts++;
-    return r.fulfill(
-      attempts === 1
-        ? { status: 503, json: { error: 'Server unavailable.' } }
-        : { json: { ok: true } },
-    );
-  });
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Companion unavailable' })).toBeVisible();
-  await page.getByRole('button', { name: 'Return to login' }).click();
-  await expect(page.locator('.ui-toast')).toContainText('Server unavailable.');
-  await page.getByRole('button', { name: 'Return to login' }).click();
-  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
-  expect(attempts).toBe(2);
-  expect(await page.evaluate(() => sessionStorage.getItem('cavalry-local-workspace'))).toBe(
-    'false',
-  );
-});
-
 test('dialog errors remain dismissible above a modal', async ({ page }) => {
   await fixture(page);
-  await page.goto('/');
+  await page.goto('/?app=1');
   await page.getByRole('button', { name: 'New project', exact: true }).click();
   await page.locator('.library-sidebar input[type="file"]').setInputFiles({
     name: 'invalid.cv',
@@ -193,23 +178,32 @@ test('dialog errors remain dismissible above a modal', async ({ page }) => {
   await expect(alert).toHaveCount(0);
 });
 
-test('export dialog is named and fits narrow screens', async ({ page }) => {
+test('project export is named and fits narrow screens', async ({ page }) => {
   await fixture(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/');
+  await page.goto('/?app=1');
   await page.getByRole('button', { name: 'New project', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Editing studio' })).toBeVisible();
   await page.getByRole('button', { name: 'Export', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Export video' });
+  const dialog = page.getByRole('region', { name: 'Project export', exact: true });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Export project' })).toBeVisible();
+  await dialog.getByLabel('File format 1').selectOption('mov');
+  await dialog.getByRole('button', { name: 'Format settings 1' }).click();
+  await expect(dialog.getByText('ProRes 4444 · alpha')).toBeVisible();
+  await expect(dialog.getByLabel('Aspect ratio 1')).toHaveValue('landscape');
+  await dialog.getByRole('button', { name: 'Add export configuration' }).click();
+  await expect(dialog.getByLabel('File format 2')).toBeVisible();
   for (const width of [1280, 320]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(dialog).toBeVisible();
     const box = await dialog.boundingBox();
-    expect(box!.x).toBeGreaterThanOrEqual(16);
-    expect(box!.width + box!.x).toBeLessThanOrEqual(width - 16);
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.width + box!.x).toBeLessThanOrEqual(width);
     expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.screenshot({ path: '.cache/ui-export-' + width + '.png' });
   }
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(dialog).toHaveCount(0);
+  await page.locator('.editor-topbar .projects-back').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Start creating' })).toBeVisible();
 });

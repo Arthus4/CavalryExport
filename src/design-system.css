@@ -22,10 +22,11 @@
   --color-brand-text: #182311;
   --color-brand: #a7f175;
   color-scheme: dark;
-  --page-content-width: 1080px;
+  --page-content-width: 960px;
   --file-row-height: calc(var(--control-ui) + 2 * var(--space-1));
-  --file-meta-width: 120px;
-  --file-action-width: calc(2 * var(--control-ui) + var(--space-2) + 2 * var(--space-3));
+  --file-meta-width: 96px;
+  --file-action-width: var(--control-ui);
+  --file-select-width: var(--space-10);
   --form-content-width: 360px;
   --settings-content-width: 520px;
   --settings-nav-width: 180px;
@@ -94,7 +95,7 @@
   --control-default: 40px;
   --control-touch: 44px;
   --color-border-hover: #555555;
-  --color-focus: #a7f175;
+  --color-focus: var(--color-text-muted);
   --color-on-accent: #182311;
   --color-accent-hover: #96df65;
   --color-accent-text: #a7f175;
@@ -115,6 +116,7 @@
   --shadow-dialog: 0 12px 48px #0004;
   --duration-fast: 150ms;
   --duration-normal: 200ms;
+  --duration-navigation: 250ms;
   --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
   --opacity-disabled: 0.45;
 }
@@ -140,7 +142,7 @@
   --color-accent-text: #36651c;
   --color-accent-dim: #00000006;
   --color-accent-border: #63894b;
-  --color-focus: #36651c;
+  --color-focus: var(--color-text-muted);
   --color-green: #246947;
   --color-success-text: #246947;
   --color-success-surface: #e2f2e8;
@@ -181,8 +183,8 @@ body {
   outline-offset: 3px;
 }
 ::selection {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+  background: var(--color-border-hover);
+  color: var(--color-text);
 }
 :where(h1, h2, h3) {
   text-wrap: balance;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { api } from './templates/Catalog';
+import { api } from './api';
 import I from './editor/Icons';
-import './self-hosted.css';
+import './desktop-download.css';
 
 type Package = {
   platform: string;
@@ -38,8 +38,10 @@ export default function DesktopDownload() {
           <I.Monitor />
         </span>
         <div>
-          <h3>Cavalry for Windows</h3>
-          <p>Sync your cloud files with a local folder.</p>
+          <h3>CavalryExport Desktop</h3>
+          <p>
+            Sync your cloud files with a local folder. Video exports are rendered on your server.
+          </p>
         </div>
       </div>
       <div className="desktop-download-action">

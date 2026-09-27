@@ -1,3 +1,4 @@
+import { api } from '../api';
 import { AccountContext } from '../AccountContext';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Composition } from '../editor/types';
@@ -21,17 +22,6 @@ export function composition(t: PublicTemplate): Composition {
     color: /^#[\da-f]{6}$/i.test(t.color || '') ? t.color! : '#77777f',
     imported: true,
   };
-}
-export async function api<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(url, options);
-  const result = await response.json().catch(() => ({ error: 'Server unavailable.' }));
-  if (response.status === 401 && !url.startsWith('/api/auth/'))
-    window.dispatchEvent(new Event('auth-expired'));
-  if (!response.ok)
-    throw Object.assign(new Error(result.error || 'The request failed.'), {
-      status: response.status,
-    });
-  return result;
 }
 const Context = createContext<{
   library: Composition[];

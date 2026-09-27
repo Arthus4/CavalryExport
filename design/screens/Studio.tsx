@@ -17,24 +17,39 @@ export default function Studio() {
           active: project.id,
           busy: false,
           save: async () => {},
+          openExport: () => {},
+          openBatch: () => {},
+          navigate: () => {},
           duplicate: () => {},
           create: () => go('workspace/empty'),
           open: () => {},
           rename: (name) => setProject({ ...project, name }),
           compositions: [{ ...project, id: 'composition-1', name: 'Composition 1' }],
           activeComposition: 'composition-1',
+          closedCompositionIds: [],
+          closeComposition: () => {},
+          renameComposition: () => {},
           createComposition: () => {},
           openComposition: () => {},
           deleteComposition: () => {},
+          deleteCompositions: () => {},
+          duplicateCompositions: () => {},
+          reorderCompositions: () => {},
+          assetGroups: [],
+          assetGroupIds: {},
+          createAssetGroup: () => {},
+          renameAssetGroup: () => {},
+          deleteAssetGroup: () => {},
+          assignAssetGroup: () => {},
         }}
       >
         <Editor
           initial={project}
           onProjectChange={setProject}
-          workspaceBar={
+          workspaceBar={(workspaceTabs) => (
             <ProjectBar
               busy={false}
-              status="Saved"
+              workspaceTabs={workspaceTabs}
               onHome={() => go('workspace/projects')}
               onCreate={() => go('workspace/empty')}
             >
@@ -54,7 +69,7 @@ export default function Studio() {
                 />
               </div>
             </ProjectBar>
-          }
+          )}
         />
       </WorkspaceContext.Provider>
     </Preview>

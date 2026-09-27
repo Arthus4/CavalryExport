@@ -3,12 +3,12 @@ export const meta = {
   viewport: 'mobile',
   description: 'Settings — écran existant avec données fictives, sans accès au compte.',
 };
-import DesktopHome from '../../../src/DesktopHome';
+import CloudDesktopHome from '../../../src/CloudDesktopHome';
 import Preview from '../../screens/Preview';
 export default function Frame() {
   return (
     <Preview state="settings">
-      <DesktopHome initialView="settings" />
+      <CloudDesktopHome initialView="settings" />
     </Preview>
   );
 }

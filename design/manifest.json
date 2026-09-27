@@ -1,7 +1,7 @@
 {
   "project": {
     "name": "Cavalry Export",
-    "description": "Cavalry Export : Studio de montage web, médias et rendu sur un compagnon local, avec assistant Hermes."
+    "description": "Cavalry Export : Studio de montage web, stockage et rendu sur le serveur cloud, synchronisation via CavalryExport Desktop et assistant Hermes."
   },
   "boards": [
     {
@@ -16,7 +16,6 @@
     },
     {
       "name": "account",
-      "title": "Compte",
       "description": "Écrans actuels et états de account, données fictives."
     },
     {
@@ -26,8 +25,8 @@
     },
     {
       "name": "companion",
-      "title": "Companion",
-      "description": "Écrans actuels et états de companion, données fictives."
+      "title": "CavalryExport Desktop",
+      "description": "Synchronisation cloud, activité et réglages. Aucun rendu local."
     },
     {
       "name": "workspace",
@@ -43,11 +42,6 @@
       "name": "system",
       "title": "Design system",
       "description": "Primitives de production et états partagés, en clair et sombre."
-    },
-    {
-      "name": "archive",
-      "title": "Archives",
-      "description": "Références visuelles figées avant consolidation UI."
     }
   ],
   "scenes": [
@@ -63,7 +57,7 @@
     },
     {
       "name": "admin",
-      "frames": 7,
+      "frames": 5,
       "note": "Écrans de production avec données de démonstration en mémoire. Aucun accès au compte, aux fichiers, au compagnon ni à un modèle. Les actions qui nécessitent le serveur affichent une erreur de prévisualisation ; seules les interactions locales sont fonctionnelles."
     },
     {
@@ -73,7 +67,7 @@
     },
     {
       "name": "companion",
-      "frames": 7,
+      "frames": 5,
       "note": "Écrans de production avec données de démonstration en mémoire. Aucun accès au compte, aux fichiers, au compagnon ni à un modèle. Les actions qui nécessitent le serveur affichent une erreur de prévisualisation ; seules les interactions locales sont fonctionnelles."
     },
     {
@@ -86,17 +80,15 @@
       "note": "Écrans de production avec données de démonstration en mémoire. Aucun accès au compte, aux fichiers, au compagnon ni à un modèle. Les actions qui nécessitent le serveur affichent une erreur de prévisualisation ; seules les interactions locales sont fonctionnelles."
     },
     {
-      "name": "studio-v1",
-      "frames": 4,
-      "note": "Référence visuelle figée avant consolidation. Capture sombre, non interactive ; le code complet avant modification est conservé dans `.cache/ui-refactor-before-2026-09-23/src`. Les vues actives continuent de partager les composants de production."
-    },
-    {
       "name": "system",
       "frames": 1
     },
     {
       "name": "workspace",
-      "frames": 2,
+      "frames": 3,
+      "brief": "design/scenes/workspace/_brief.md",
+      "title": "Accueil projets",
+      "description": "Accueil projets — reprendre ou retrouver un montage (UNCONFIRMED)",
       "note": "Écrans de production avec données de démonstration en mémoire. Aucun accès au compte, aux fichiers, au compagnon ni à un modèle. Les actions qui nécessitent le serveur affichent une erreur de prévisualisation ; seules les interactions locales sont fonctionnelles."
     }
   ],
@@ -115,9 +107,9 @@
       "file": "design/scenes/access/unavailable.tsx",
       "kind": "tsx",
       "scene": "access",
-      "title": "Companion unavailable",
+      "title": "Server unavailable",
       "viewport": "mobile",
-      "description": "Companion unavailable — écran existant avec données fictives, sans accès au compte."
+      "description": "CavalryExport Desktop attend le serveur cloud, sans rendu local."
     },
     {
       "id": "account/assistant",
@@ -151,9 +143,9 @@
       "file": "design/scenes/account/self-hosted.tsx",
       "kind": "tsx",
       "scene": "account",
-      "title": "Self-hosted",
+      "title": "Desktop",
       "viewport": "laptop",
-      "description": "Self-hosted — écran existant avec données fictives, sans accès au compte."
+      "description": "CavalryExport Desktop — écran existant avec données fictives, sans accès au compte."
     },
     {
       "id": "admin/access",
@@ -163,15 +155,6 @@
       "title": "Client · Access",
       "viewport": "laptop",
       "description": "Client · Access — écran existant avec données fictives, sans accès au compte."
-    },
-    {
-      "id": "admin/assets",
-      "file": "design/scenes/admin/assets.tsx",
-      "kind": "tsx",
-      "scene": "admin",
-      "title": "Client · Assets",
-      "viewport": "laptop",
-      "description": "Client · Assets — écran existant avec données fictives, sans accès au compte."
     },
     {
       "id": "admin/assistants",
@@ -199,15 +182,6 @@
       "title": "Invite client",
       "viewport": "laptop",
       "description": "Invite client — écran existant avec données fictives, sans accès au compte."
-    },
-    {
-      "id": "admin/teams",
-      "file": "design/scenes/admin/teams.tsx",
-      "kind": "tsx",
-      "scene": "admin",
-      "title": "Teams & requests",
-      "viewport": "laptop",
-      "description": "Teams & requests — écran existant avec données fictives, sans accès au compte."
     },
     {
       "id": "admin/templates",
@@ -282,24 +256,6 @@
       "description": "Activity · Offline — écran existant avec données fictives, sans accès au compte."
     },
     {
-      "id": "companion/messaging",
-      "file": "design/scenes/companion/messaging.tsx",
-      "kind": "tsx",
-      "scene": "companion",
-      "title": "Messaging",
-      "viewport": "mobile",
-      "description": "Messaging — écran existant avec données fictives, sans accès au compte."
-    },
-    {
-      "id": "companion/model",
-      "file": "design/scenes/companion/model.tsx",
-      "kind": "tsx",
-      "scene": "companion",
-      "title": "Model",
-      "viewport": "mobile",
-      "description": "Model — écran existant avec données fictives, sans accès au compte."
-    },
-    {
       "id": "companion/settings",
       "file": "design/scenes/companion/settings.tsx",
       "kind": "tsx",
@@ -325,42 +281,6 @@
       "title": "Shared UI contract",
       "viewport": "laptop",
       "description": "Production primitives: controls, disabled/error states, focus, progress and empty-state hierarchy."
-    },
-    {
-      "id": "studio-v1/editor",
-      "file": "design/scenes/studio-v1/editor.tsx",
-      "kind": "tsx",
-      "scene": "studio-v1",
-      "title": "Studio · v1",
-      "viewport": "laptop",
-      "description": "Frozen visual baseline before UI consolidation; non-interactive dark capture."
-    },
-    {
-      "id": "studio-v1/export",
-      "file": "design/scenes/studio-v1/export.tsx",
-      "kind": "tsx",
-      "scene": "studio-v1",
-      "title": "Export · v1",
-      "viewport": "laptop",
-      "description": "Frozen visual baseline before UI consolidation; non-interactive dark capture."
-    },
-    {
-      "id": "studio-v1/import",
-      "file": "design/scenes/studio-v1/import.tsx",
-      "kind": "tsx",
-      "scene": "studio-v1",
-      "title": "Import · v1",
-      "viewport": "laptop",
-      "description": "Frozen visual baseline before UI consolidation; non-interactive dark capture."
-    },
-    {
-      "id": "studio-v1/mobile",
-      "file": "design/scenes/studio-v1/mobile.tsx",
-      "kind": "tsx",
-      "scene": "studio-v1",
-      "title": "Studio mobile · v1",
-      "viewport": "mobile",
-      "description": "Frozen visual baseline before UI consolidation; non-interactive dark capture."
     },
     {
       "id": "studio/editor",
@@ -406,6 +326,16 @@
       "title": "Shared controls",
       "viewport": "laptop",
       "description": "Shared production controls, hierarchy, focus, errors, disabled and progress states."
+    },
+    {
+      "id": "workspace/b-index",
+      "file": "design/scenes/workspace/b-index.tsx",
+      "kind": "tsx",
+      "scene": "workspace",
+      "note": "**Index-first.** L’accueil se comporte comme un gestionnaire de fichiers. Reprendre le dernier projet reste un bouton, collé au titre. Pas de tuiles de raccourcis.",
+      "title": "Home · Index",
+      "viewport": "laptop",
+      "description": "Liste d’abord. Reprendre est une action de barre, pas un hero."
     },
     {
       "id": "workspace/empty",

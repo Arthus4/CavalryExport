@@ -2,7 +2,7 @@ import { EmptyState } from './UI';
 import Toast from './Toast';
 import { useContext, useEffect, useState } from 'react';
 import { AccountContext } from './AccountContext';
-import { api } from './templates/Catalog';
+import { api } from './api';
 import I from './editor/Icons';
 import { ProgressRing } from './UI';
 type ExportJob = {
@@ -134,7 +134,7 @@ export default function DesktopActivity({
         <Toast
           message={
             (error === 'update'
-              ? 'Update Cavalry Export to view render activity. This installed version does not support activity tracking.'
+              ? 'The server must be updated to display render activity.'
               : 'Activity could not be refreshed. Retrying automatically.') +
             (jobs.length > 0 ? ' Last known status shown.' : '')
           }
@@ -146,9 +146,9 @@ export default function DesktopActivity({
           icon={<I.Vid />}
           title={
             error === 'update'
-              ? 'Companion update required'
+              ? 'Server update required'
               : error
-                ? 'Waiting for the companion'
+                ? 'Waiting for the server'
                 : !activity
                   ? 'Loading activity…'
                   : 'Ready for your next export'

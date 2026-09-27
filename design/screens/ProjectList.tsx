@@ -8,8 +8,14 @@ export default function ProjectList({ empty = false }: { empty?: boolean }) {
       <ProjectHome
         projects={empty ? [] : projects}
         busy={false}
+        view="home"
+        onViewChange={() => {}}
+        workspaceBar={(tabs) => tabs}
         onCreate={() => go('studio/editor')}
         onOpen={() => go('studio/editor')}
+        onDelete={() => {}}
+        onDeleteMany={() => {}}
+        onRestored={() => {}}
       />
     </Preview>
   );

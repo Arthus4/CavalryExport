@@ -28,7 +28,7 @@ export function explorerEntries(folder, executable) {
   )
     throw Error('Invalid Explorer folder.');
   return [
-    [clsid, '', 'REG_SZ', 'Cavalry Export'],
+    [clsid, '', 'REG_SZ', 'CavalryExport Desktop'],
     [clsid + '\\DefaultIcon', '', 'REG_SZ', '"' + executable + '",0'],
     [clsid, 'System.IsPinnedToNameSpaceTree', 'REG_DWORD', '1'],
     [clsid, 'SortOrderIndex', 'REG_DWORD', '66'],
@@ -39,7 +39,7 @@ export function explorerEntries(folder, executable) {
     [clsid + '\\ShellFolder', 'FolderValueFlags', 'REG_DWORD', '40'],
     [clsid + '\\ShellFolder', 'Attributes', 'REG_DWORD', '0xF080004D'],
     [hidden, id, 'REG_DWORD', '1'],
-    [namespace, '', 'REG_SZ', 'Cavalry Export'],
+    [namespace, '', 'REG_SZ', 'CavalryExport Desktop'],
   ];
 }
 export async function registerExplorerFolder(folder, executable = process.execPath) {

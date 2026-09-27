@@ -1,5 +1,3 @@
-import { streamMedia } from './media-file.mjs';
-import { mediaType } from './local-files.mjs';
 if (process.platform === 'win32' && !process.env.PLAYWRIGHT_BROWSERS_PATH)
   process.env.PLAYWRIGHT_BROWSERS_PATH = resolve('.cache/playwright');
 const { chromium } = await import('playwright');
@@ -10,10 +8,9 @@ import { spawn } from 'node:child_process';
 import { resolve, extname, sep, join } from 'node:path';
 
 export class Renderer {
-  constructor({ publicDir = resolve('public'), outputDir, legacyOutputDir }) {
+  constructor({ publicDir = resolve('public'), outputDir }) {
     this.publicDir = publicDir;
     this.outputDir = outputDir;
-    this.legacyOutputDir = legacyOutputDir;
     this.pending = Promise.resolve();
   }
   // ponytail: one render at a time; add workers only if throughput requires it.
@@ -25,18 +22,6 @@ export class Renderer {
   async withPage(task) {
     const root = resolve(this.publicDir);
     const server = createServer(async (req, res) => {
-      const pathname = new URL(req.url, 'http://localhost').pathname;
-      if (pathname.startsWith('/api/projects/motion-assets/') && this.localFiles) {
-        try {
-          const path = await this.localFiles.motionFile(
-            decodeURIComponent(pathname.slice('/api/projects/motion-assets/'.length)),
-          );
-          await streamMedia(req, res, path, { type: mediaType(path) });
-        } catch {
-          res.writeHead(404).end();
-        }
-        return;
-      }
       const file = resolve(root, '.' + new URL(req.url, 'http://localhost').pathname);
       if (!file.startsWith(root + sep)) {
         res.writeHead(404).end();
@@ -116,11 +101,11 @@ export class Renderer {
       }),
     );
   }
-  export(blocks, id, progress, { alpha = false } = {}) {
+  export(blocks, id, progress, { alpha = false, mov = false } = {}) {
     return this.run(() =>
       this.withPage(async (page) => {
         await mkdir(this.outputDir, { recursive: true });
-        const file = join(this.outputDir, id + (alpha ? '.mkv' : '.mp4'));
+        const file = join(this.outputDir, id + (mov ? '.mov' : alpha ? '.mkv' : '.mp4'));
         let encoder,
           stderr = '',
           encoderError,
@@ -140,7 +125,9 @@ export class Renderer {
               const filter = `format=rgba,scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${
                 alpha ? 'black@0' : 'black'
               },scale=trunc(iw/2)*2:trunc(ih/2)*2`;
-              const codec = alpha
+              const codec = mov
+                ? ['-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le', '-alpha_bits', '16']
+                : alpha
                 ? ['-c:v', 'ffv1', '-pix_fmt', 'bgra']
                 : [
                     '-c:v',

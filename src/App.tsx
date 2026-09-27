@@ -1,14 +1,11 @@
 import DesktopLoading from './DesktopLoading';
-import DesktopHome from './DesktopHome';
 import CloudDesktopHome from './CloudDesktopHome';
-import { startDesktopHost } from './remoteCompanion';
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { CatalogProvider, api } from './templates/Catalog';
+import { Suspense, useEffect, useState } from 'react';
+import { api } from './api';
+import { CatalogProvider } from './templates/Catalog';
 import Montages from './editor/Montages';
-import { setProjectStorage } from './editor/projectStore';
 import { DeploymentContext, type Deployment } from './DeploymentContext';
-const Editor = lazy(() => import('./studio/Editor'));
-const SelfHosted = lazy(() => import('./SelfHosted'));
+import Editor from './studio/Editor';
 export default function App() {
   const [deployment, setDeployment] = useState<Deployment | null>(null),
     [error, setError] = useState('');
@@ -18,23 +15,8 @@ export default function App() {
       void api<Deployment>('/api/deployment')
         .then((d) => {
           if (!active) return;
-          setProjectStorage(
-            d.mode === 'node' || d.cloud
-              ? 'node'
-              : d.projectStorage === 'central'
-                ? 'central'
-                : 'local',
-          );
           setDeployment(d);
           setError('');
-          if (
-            d.companion &&
-            !d.cloud &&
-            !d.browserCompanion &&
-            !d.remoteCompanion &&
-            d.projectStorage === 'central'
-          )
-            void startDesktopHost();
         })
         .catch(() => {
           if (active) setError('Could not check the storage mode. Reload to retry.');
@@ -60,32 +42,20 @@ export default function App() {
   return (
     <DeploymentContext.Provider value={deployment}>
       <Suspense fallback={<div className="workspace-loading">Opening workspace…</div>}>
-        {deployment.companion && !deployment.browserCompanion && !deployment.remoteCompanion ? (
-          deployment.cloud ? (
-            <CloudDesktopHome />
-          ) : (
-            <DesktopHome />
-          )
-        ) : deployment.mode === 'control-plane' ? (
-          <SelfHosted />
+        {deployment.companion && deployment.cloud ? (
+          <CloudDesktopHome />
         ) : (
           <CatalogProvider>
             <Montages>
-              {(initial, onProjectChange, workspaceBar) => (
-                <Suspense fallback={<div className="workspace-loading">Opening studio…</div>}>
-                  <Editor
-                    key={
-                      initial.id +
-                      ':' +
-                      (initial.activeCompositionId || initial.id) +
-                      ':' +
-                      (initial.remoteRevision ?? '')
-                    }
-                    initial={initial}
-                    onProjectChange={onProjectChange}
-                    workspaceBar={workspaceBar}
-                  />
-                </Suspense>
+              {(initial, onProjectChange, workspaceBar, active, batch) => (
+                <Editor
+                  key={initial.id + ':' + (initial.remoteRevision ?? '')}
+                  batch={batch}
+                  initial={initial}
+                  active={active}
+                  onProjectChange={onProjectChange}
+                  workspaceBar={workspaceBar}
+                />
               )}
             </Montages>
           </CatalogProvider>

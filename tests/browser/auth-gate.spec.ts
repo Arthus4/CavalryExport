@@ -1,33 +1,26 @@
 import { test, expect } from '@playwright/test';
 
-test('unavailable companion uses the shared header and separated recovery actions', async ({
+test('legacy local preferences cannot redirect cloud requests to the old companion', async ({
   page,
 }) => {
   await page.addInitScript(() => sessionStorage.setItem('cavalry-local-workspace', 'true'));
-  await page.route('http://127.0.0.1:47831/**', (r) => r.abort());
-  await page.setViewportSize({ width: 680, height: 480 });
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Companion unavailable' })).toBeVisible();
-  expect(await page.locator('.cavalry-brand-mark').boundingBox()).toMatchObject({
-    x: 16,
-    y: 16,
-    width: 32,
-    height: 32,
+  const localRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).port === '47831') localRequests.push(request.url());
   });
-  const message = await page.locator('.login-heading').boundingBox(),
-    actions = await page.locator('.login-actions').boundingBox();
-  expect(actions!.y - message!.y - message!.height).toBe(20);
-  await page.screenshot({ path: '.cache/desktop-unavailable.png' });
+  await page.goto('/?app=1');
+  await expect(page.getByRole('heading', { name: 'Start creating' })).toBeVisible();
+  expect(localRequests).toEqual([]);
 });
 
-test('minimal login keeps equal margins and supports credential edits and activation', async ({
+test('minimal login keeps equal margins and supports security and activation', async ({
   page,
 }) => {
   await page.route('**/api/auth/session', (r) =>
     r.fulfill({ json: { email: null, owner: false, configured: true } }),
   );
   await page.setViewportSize({ width: 1100, height: 760 });
-  await page.goto('/');
+  await page.goto('/?app=1');
   const email = page.getByLabel('Email address'),
     password = page.getByLabel('Password', { exact: true });
   await expect(email).toBeVisible();
@@ -44,10 +37,13 @@ test('minimal login keeps equal margins and supports credential edits and activa
         left: card.left,
         right: innerWidth - card.right,
         brandLeft: brand.left,
+        headerPadding: parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue('--header-padding'),
+        ),
       };
     });
     expect(geometry.left).toBe(geometry.right);
-    expect(geometry.brandLeft).toBe(16);
+    expect(geometry.brandLeft).toBe(geometry.headerPadding);
     await page.screenshot({ path: '.cache/login-' + theme + '.png' });
   }
   await page.setViewportSize({ width: 320, height: 568 });
@@ -57,10 +53,8 @@ test('minimal login keeps equal margins and supports credential edits and activa
   await password.fill('a-test-passphrase');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByLabel('Security code')).toBeFocused();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(email).toHaveValue('member@example.test');
-  await expect(password).toHaveValue('a-test-passphrase');
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByText('member@example.test', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
   await page.screenshot({ path: '.cache/login-security.png' });
   await page.route('**/api/auth/setup', (r) =>
     r.fulfill({
@@ -102,7 +96,7 @@ test('signed-out visitors stay on login without loading the workspace', async ({
   await page.route('**/api/auth/session', (route) =>
     route.fulfill({ json: { email: null, owner: false, configured: true } }),
   );
-  await page.goto('/');
+  await page.goto('/?app=1');
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await expect(page.locator('.workspace-page')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /without an account/i })).toHaveCount(0);
@@ -113,7 +107,7 @@ test('a failed session check never opens local guest editing', async ({ page }) 
   await page.route('**/api/auth/session', (route) =>
     route.fulfill({ status: 503, json: { error: 'Unavailable' } }),
   );
-  await page.goto('/');
+  await page.goto('/?app=1');
   await expect(page.getByRole('alert')).toContainText('server is unavailable');
   await expect(page.getByLabel('Email address')).toBeVisible();
   await expect(page.locator('.workspace-page')).toHaveCount(0);
@@ -129,7 +123,7 @@ test('login groups credentials before security and expiry clears the password', 
   await page.route('**/api/auth/verify', (route) =>
     route.fulfill({ json: { email: 'member@example.test', owner: false } }),
   );
-  await page.goto('/');
+  await page.goto('/?app=1');
   await page.getByLabel('Email address').fill('member@example.test');
   const password = page.getByLabel('Password', { exact: true });
   await password.fill('a-test-passphrase');
@@ -173,7 +167,7 @@ test('complete codes submit once; failures allow correction and formatted paste'
       json: { error: 'Invalid code. Try again.' },
     });
   });
-  await page.goto('/');
+  await page.goto('/?app=1');
   await page.getByLabel('Email address').fill('member@example.test');
   await page.getByLabel('Password', { exact: true }).fill('a-test-passphrase');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -209,4 +203,15 @@ test('complete codes submit once; failures allow correction and formatted paste'
   // A failed automatic attempt never loops, but explicit retries remain possible.
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect.poll(() => codes).toEqual(['123456', '654321', '654321']);
+});
+
+test('public home opens the application through its launch link', async ({ page }) => {
+  await page.route('**/api/auth/session', (route) =>
+    route.fulfill({ json: { email: null, owner: false, configured: true } }),
+  );
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Create once. Make it move.' })).toBeVisible();
+  await page.getByRole('link', { name: 'LAUNCH APP', exact: true }).click();
+  await expect(page).toHaveURL(/\?app=1$/);
+  await expect(page.getByLabel('Email address')).toBeVisible();
 });

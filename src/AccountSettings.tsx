@@ -1,28 +1,26 @@
 import { WorkspaceBack, PageHeading } from './UI';
 import { WorkspaceTopbar } from './editor/ProjectBar';
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { api } from './templates/Catalog';
-import AssistantConnections from './AssistantConnections';
+import { useEffect, useState } from 'react';
+import { api } from './api';
+import BotsPanel from './BotsPanel';
 import SettingsNavigation from './SettingsNavigation';
 import './admin.css';
-const DesktopDownload = lazy(() => import('./DesktopDownload'));
+import DesktopDownload from './DesktopDownload';
 
 type Profile = {
-  central?: boolean;
-  platform?: string;
   email: string;
   name: string;
   company: string;
   provider: string;
   model: string;
 };
-type Section = 'profile' | 'security' | 'assistant' | 'self-hosted';
+type Section = 'profile' | 'security' | 'assistant' | 'desktop';
 type Feedback = { error?: string; message?: string };
 const sections = [
   { id: 'profile', label: 'Profile' },
   { id: 'security', label: 'Security' },
   { id: 'assistant', label: 'Assistants' },
-  { id: 'self-hosted', label: 'Desktop app' },
+  { id: 'desktop', label: 'Desktop app' },
 ] as const;
 
 export default function AccountSettings({
@@ -42,7 +40,7 @@ export default function AccountSettings({
       initialSection === 'assistant' ||
         new URLSearchParams(location.search).get('account') === 'assistant',
     ),
-    [hostingVisited, setHostingVisited] = useState(initialSection === 'self-hosted');
+    [desktopVisited, setDesktopVisited] = useState(initialSection === 'desktop');
   const [profile, setProfile] = useState<Profile | null>(null),
     [draft, setDraft] = useState({
       name: '',
@@ -81,7 +79,7 @@ export default function AccountSettings({
   function navigate(next: Section) {
     setSection(next);
     if (next === 'assistant') setAssistantVisited(true);
-    if (next === 'self-hosted') setHostingVisited(true);
+    if (next === 'desktop') setDesktopVisited(true);
   }
   async function save(e: React.FormEvent, key: 'profile' | 'model') {
     e.preventDefault();
@@ -210,24 +208,12 @@ export default function AccountSettings({
               profile && (
                 <div className="account-layout">
                   <div className="settings-content">
-                    {profile.central && (
-                      <p className="admin-note">
-                        Your account is managed centrally.{' '}
-                        <a href={profile.platform + '/?account=1'} target="_blank" rel="noreferrer">
-                          Open my platform account
-                        </a>
-                      </p>
-                    )}
-                    <section hidden={section !== 'self-hosted'} aria-label="Desktop app">
+                    <section hidden={section !== 'desktop'} aria-label="Desktop app">
                       <div className="settings-section-heading">
-                        <h2>Download Cavalry</h2>
+                        <h2>Download CavalryExport Desktop</h2>
                         <p>Install the desktop app and sign in with your Cavalry account.</p>
                       </div>
-                      {hostingVisited && (
-                        <Suspense fallback={<p role="status">Loading download…</p>}>
-                          <DesktopDownload />
-                        </Suspense>
-                      )}
+                      {desktopVisited && <DesktopDownload />}
                     </section>
                     <section hidden={section !== 'profile'} aria-label="Profile">
                       <form
@@ -254,7 +240,7 @@ export default function AccountSettings({
                                   id={'profile-' + field}
                                   autoComplete={field === 'name' ? 'name' : 'organization'}
                                   maxLength={field === 'name' ? 100 : 160}
-                                  disabled={busy || profile.central}
+                                  disabled={busy}
                                   value={draft[field]}
                                   onChange={(e) => setDraft({ ...draft, [field]: e.target.value })}
                                 />
@@ -264,7 +250,7 @@ export default function AccountSettings({
                             </div>
                             <button
                               type="button"
-                              disabled={busy || profile.central || editing === field}
+                              disabled={busy || editing === field}
                               onClick={() => setEditing(field)}
                             >
                               Edit
@@ -283,7 +269,7 @@ export default function AccountSettings({
                         {notice('profile')}
                         {editing && (
                           <div className="settings-actions">
-                            <button className="primary" disabled={busy || profile.central}>
+                            <button className="primary" disabled={busy}>
                               Save profile
                             </button>
                             <button
@@ -310,7 +296,7 @@ export default function AccountSettings({
                           <h3>Password</h3>
                           <p>Use at least 12 characters and a password unique to this account.</p>
                         </div>
-                        {!profile.central && !passwordOpen && (
+                        {!passwordOpen && (
                           <button
                             onClick={() => {
                               report('security', {});
@@ -403,7 +389,7 @@ export default function AccountSettings({
                       </div>
                     </section>
                     <section hidden={section !== 'assistant'} aria-label="Assistant">
-                      {assistantVisited && <AssistantConnections />}
+                      {assistantVisited && <BotsPanel selfService hermes />}
                     </section>
                   </div>
                 </div>

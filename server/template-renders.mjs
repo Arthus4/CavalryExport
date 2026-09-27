@@ -1,19 +1,20 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { copyFile, mkdir, rename, rm, stat } from 'node:fs/promises';
-import { constants, createWriteStream } from 'node:fs';
+import { mkdir, rename, rm, stat } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { join } from 'node:path';
 import { archive } from './archive.mjs';
-import { fileLabel } from './project-folders.mjs';
+import { fileLabel } from './media-file.mjs';
 import { customize } from './templates.mjs';
-import { object, text, HttpError } from './byoc/http.mjs';
+import { object, text, HttpError } from './http.mjs';
+import { outputFormat, outputExtension } from './export-format.mjs';
 
 export const directTemplateTools = [
   {
     name: 'create_export_zip',
     description:
-      'Group 1–50 completed account-owned MP4 exports into one named ZIP, without a timeline. Use job IDs returned by render_template_variants or render_project. Wait until every video is complete. Reuse requestKey on retries. Poll export_status for the returned ZIP job ID, then send_export_telegram and telegram_delivery_status when delivery was requested. Telegram accepts at most 50 MB; larger archives remain available through the protected download path. Never claim a download link was sent as a file.',
+      'Group 1–50 completed account-owned MP4 or MOV exports into one named ZIP, without a timeline. Use job IDs returned by render_template_variants or render_project. Wait until every video is complete. Reuse requestKey on retries. Poll export_status for the returned ZIP job ID, then send_export_telegram and telegram_delivery_status when delivery was requested. Telegram accepts at most 50 MB; larger archives remain available through the protected download path. Never claim a download link was sent as a file.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -34,15 +35,71 @@ export const directTemplateTools = [
   {
     name: 'render_template_variants',
     description:
-      'Export 1–50 separate MP4 videos directly from a motion, WITHOUT creating a project or putting anything in a timeline. For ten lower thirds, inspect read_template, map each person name/title to the actual exposed field IDs, then supply ten named variants. Missing fields retain template defaults. Ask for missing names/titles rather than inventing them. Use one stable requestKey on retries. Returns one job ID per variant; poll export_status for each, and only deliver when complete. No transparent alpha channel in MP4.',
+      'Export up to 50 separate MP4 videos or transparent ProRes 4444 MOV files from a motion template or a project composition. Use format or formats (1–6 unique choices), appending -alpha for MOV. For project compositions, pass projectId, compositionId and revision; optionally pass blockId for one motion. Map names/titles to actual field IDs. Missing fields retain defaults. Use one stable requestKey on retries. Poll export_status and only deliver completed jobs.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
-      required: ['templateId', 'requestKey', 'format', 'variants'],
+      required: ['requestKey'],
+      anyOf: [
+        { required: ['templateId', 'variants'] },
+        { required: ['projectId', 'compositionId', 'revision', 'variants'] },
+        { required: ['renders'] },
+      ],
       properties: {
         templateId: { type: 'string' },
+        projectId: { type: 'string', format: 'uuid' },
+        compositionId: { type: 'string', format: 'uuid' },
+        blockId: { type: 'string', format: 'uuid' },
+        revision: { type: 'string', format: 'uuid' },
         requestKey: { type: 'string', maxLength: 160 },
-        format: { type: 'string', enum: ['landscape', 'portrait', 'square'] },
+        renders: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 50,
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['name', 'format', 'values'],
+            properties: {
+              templateId: { type: 'string' },
+              projectId: { type: 'string', format: 'uuid' },
+              compositionId: { type: 'string', format: 'uuid' },
+              blockId: { type: 'string', format: 'uuid' },
+              revision: { type: 'string', format: 'uuid' },
+              name: { type: 'string', maxLength: 80 },
+              format: { type: 'string' },
+              values: { type: 'object', additionalProperties: { type: 'string', maxLength: 5000 } },
+            },
+          },
+        },
+        format: {
+          type: 'string',
+          enum: [
+            'landscape',
+            'portrait',
+            'square',
+            'landscape-alpha',
+            'portrait-alpha',
+            'square-alpha',
+          ],
+        },
+        formats: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 6,
+          uniqueItems: true,
+          items: {
+            type: 'string',
+            enum: [
+              'landscape',
+              'portrait',
+              'square',
+              'landscape-alpha',
+              'portrait-alpha',
+              'square-alpha',
+            ],
+          },
+        },
         variants: {
           type: 'array',
           minItems: 1,
@@ -66,7 +123,7 @@ const uuidHash = (value) => {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
 };
 
-export function templateRenders({ db, renderer, jobs, templatesFor, localFiles }) {
+export function templateRenders({ db, renderer, jobs, templatesFor, projectSource }) {
   let admission = Promise.resolve();
   const pending = new Set();
   async function zip(bot, args) {
@@ -128,7 +185,7 @@ export function templateRenders({ db, renderer, jobs, templatesFor, localFiles }
             archive(
               selected.map((j, i) => ({
                 path: j.file,
-                name: `${i + 1}-${fileLabel(j.name || 'Cavalry')}.mp4`,
+                name: `${i + 1}-${fileLabel(j.name || 'Cavalry')}.${outputExtension(j.format)}`,
               })),
             ),
           ),
@@ -136,11 +193,6 @@ export function templateRenders({ db, renderer, jobs, templatesFor, localFiles }
         );
         await rename(target + '.pending', target);
         job.file = target;
-        if (localFiles) {
-          const destination = await localFiles.directRenderPath(bot.owner, job);
-          await copyFile(target, destination, constants.COPYFILE_EXCL);
-          job.file = destination;
-        }
         await db.query("UPDATE cavalry_jobs SET status='complete',progress=100 WHERE id=$1", [
           job.id,
         ]);
@@ -165,26 +217,103 @@ export function templateRenders({ db, renderer, jobs, templatesFor, localFiles }
   }
   async function start(bot, args) {
     if (bot.permission !== 'edit') throw new HttpError(403, 'Read-only connection.');
-    object(args, ['templateId', 'requestKey', 'format', 'variants']);
+    object(args, [
+      'templateId',
+      'projectId',
+      'compositionId',
+      'blockId',
+      'revision',
+      'requestKey',
+      'format',
+      'formats',
+      'variants',
+      'renders',
+    ]);
     const requestKey = text(args.requestKey, 160);
-    const template = templatesFor(bot.owner).get(args.templateId);
-    if (!template) throw new HttpError(404, 'Template unavailable.');
-    if (
-      !['landscape', 'portrait', 'square'].includes(args.format) ||
-      !Array.isArray(args.variants) ||
-      !args.variants.length ||
-      args.variants.length > 50
-    )
-      throw new HttpError(400, 'Choose a format and 1–50 variants.');
-    // Validate the whole request before admitting any encode.
-    const variants = args.variants.map((v) => {
-      object(v, ['name', 'values']);
-      return { name: text(v.name, 80), values: customize(template, { values: v.values }).values };
-    });
-    if (template.duration * variants.length > 600)
+    let requests = args.renders;
+    if (requests !== undefined) {
+      object(args, ['requestKey', 'renders']);
+    } else {
+      const formats = args.formats ?? [args.format];
+      if (
+        !Array.isArray(formats) ||
+        !formats.length ||
+        formats.length > 6 ||
+        new Set(formats).size !== formats.length ||
+        !Array.isArray(args.variants) ||
+        !args.variants.length ||
+        args.variants.length > 50
+      )
+        throw new HttpError(400, 'Choose 1–6 unique formats and 1–50 variants.');
+      requests = formats.flatMap((format) =>
+        args.variants.map((variant) => {
+          object(variant, ['name', 'values']);
+          const name = text(variant.name, 80);
+          return {
+            templateId: args.templateId,
+            projectId: args.projectId,
+            compositionId: args.compositionId,
+            blockId: args.blockId,
+            revision: args.revision,
+            format,
+            name: formats.length > 1 ? `${name.slice(0, 58)} (${format})` : name,
+            values: variant.values,
+          };
+        }),
+      );
+    }
+    if (!Array.isArray(requests) || !requests.length || requests.length > 50)
+      throw new HttpError(400, 'Batch limited to 50 files.');
+    const prepared = [],
+      sources = new Map();
+    // Validate every row before admitting any encode, including mixed sources.
+    for (const request of requests) {
+      object(request, [
+        'templateId',
+        'projectId',
+        'compositionId',
+        'blockId',
+        'revision',
+        'format',
+        'name',
+        'values',
+      ]);
+      if (
+        Boolean(request.templateId) === Boolean(request.projectId) ||
+        !outputFormat(request.format)
+      )
+        throw new HttpError(400, 'Choose a source and a valid format for every render.');
+      const sourceKey = JSON.stringify([
+        request.templateId,
+        request.projectId,
+        request.compositionId,
+        request.blockId,
+        request.revision,
+      ]);
+      let template = sources.get(sourceKey);
+      if (!template) {
+        template = request.projectId
+          ? await projectSource?.(bot.owner, request)
+          : templatesFor(bot.owner).get(request.templateId);
+        if (!template) throw new HttpError(404, 'Source unavailable.');
+        sources.set(sourceKey, template);
+      }
+      prepared.push({
+        template,
+        sourceKey,
+        name: text(request.name, 80),
+        format: request.format,
+        values: template.validateValues
+          ? template.validateValues(request.values)
+          : customize(template, { values: request.values }).values,
+      });
+    }
+    if (prepared.reduce((sum, item) => sum + item.template.duration, 0) > 600)
       throw new HttpError(400, 'Batch limited to ten minutes of video.');
     const batchId = uuidHash(bot.owner + ':direct:' + requestKey);
-    const revision = uuidHash(JSON.stringify([args.templateId, args.format, variants]));
+    const revision = uuidHash(
+      JSON.stringify(prepared.map(({ template: _template, ...item }) => item)),
+    );
     const previous = (
       await db.query(
         'SELECT * FROM cavalry_jobs WHERE owner=$1 AND project_id=$2 ORDER BY request_key',
@@ -198,25 +327,27 @@ export function templateRenders({ db, renderer, jobs, templatesFor, localFiles }
         name: j.project_name || j.name,
         status: j.status,
         progress: jobs.get(j.id)?.progress ?? j.progress,
+        format: j.format,
       })),
     });
     if (previous.length) {
-      if (previous.length !== variants.length || previous.some((j) => j.revision !== revision))
+      if (previous.length !== prepared.length || previous.some((j) => j.revision !== revision))
         throw new HttpError(409, 'requestKey already used for different variants.');
       return summary(previous);
     }
     if ([...jobs.values()].filter((j) => j.status === 'rendering').length >= 3)
       throw new HttpError(429, 'Exports are busy. Retry after completion.');
-    const rows = variants.map((v, i) => ({
+    const rows = prepared.map((v, i) => ({
       id: randomUUID(),
       owner: bot.owner,
       name: v.name,
       project_id: batchId,
-      format: args.format,
+      format: v.format,
       status: 'rendering',
       progress: 0,
       created_at: new Date().toISOString(),
       key: `direct:${batchId}:${String(i).padStart(2, '0')}`,
+      values: v.values,
     }));
     const parameters = rows.flatMap((j) => [
       j.owner,
@@ -245,18 +376,19 @@ export function templateRenders({ db, renderer, jobs, templatesFor, localFiles }
     const task = (async () => {
       for (const [index, job] of rows.entries()) {
         try {
-          job.file = await renderer.export(
-            [{ ...template, format: args.format, values: variants[index].values }],
-            job.id,
-            (p) => {
-              job.progress = p;
-            },
-          );
-          if (localFiles) {
-            const target = await localFiles.directRenderPath(bot.owner, job);
-            await copyFile(job.file, target, constants.COPYFILE_EXCL);
-            job.file = target;
-          }
+          const template = prepared[index].template;
+          const output = outputFormat(job.format);
+          const progress = (p) => {
+            job.progress = p;
+          };
+          job.file = template.render
+            ? await template.render(job.values, job.format, job.id, progress)
+            : await renderer.export(
+                [{ ...template, format: output.resolution, values: job.values }],
+                job.id,
+                progress,
+                { alpha: output.alpha, mov: output.alpha },
+              );
           await db.query("UPDATE cavalry_jobs SET status='complete',progress=100 WHERE id=$1", [
             job.id,
           ]);

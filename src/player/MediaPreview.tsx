@@ -9,6 +9,7 @@ export default function MediaPreview({
   onReady,
   audioOnly = false,
   muted = false,
+  volume = 1,
 }: {
   source?: Source;
   time: number;
@@ -18,7 +19,11 @@ export default function MediaPreview({
   onReady?: (ready: boolean) => void;
   audioOnly?: boolean;
   muted?: boolean;
+  volume?: number;
 }) {
+  useEffect(() => {
+    if (media.current) media.current.volume = Math.max(0, Math.min(1, volume));
+  }, [volume, source]);
   const readiness = useRef(onReady);
   readiness.current = onReady;
   const [url, setUrl] = useState(''),
@@ -53,6 +58,7 @@ export default function MediaPreview({
     if (Math.abs(el.currentTime - target) > (p.playing ? 0.25 : 0.015) && !el.seeking)
       el.currentTime = target;
     el.playbackRate = p.speed;
+    el.volume = Math.max(0, Math.min(1, volume));
   };
   const start = () => {
     sync();

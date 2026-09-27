@@ -1,3 +1,4 @@
+import { hasSameOrigin } from './http.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
@@ -74,13 +75,7 @@ export function clientBackgrounds({ dir, auth, ownerEmail }) {
         stream.pipe(res);
         return true;
       }
-      let sameOrigin = false;
-      try {
-        const origin = new URL(req.headers.origin);
-        sameOrigin =
-          ['http:', 'https:'].includes(origin.protocol) && origin.host === req.headers.host;
-      } catch {}
-      if (req.method !== 'POST' || !sameOrigin) {
+      if (req.method !== 'POST' || !hasSameOrigin(req)) {
         send(403, { error: 'Action from the application required.' });
         return true;
       }
@@ -114,7 +109,7 @@ export function clientBackgrounds({ dir, auth, ownerEmail }) {
         }
         if (!size) throw new InputError('Empty background.');
         const content = Buffer.concat(chunks);
-        (await import('./byoc/upload.mjs')).mediaSignature(content.subarray(0, 32), 'video');
+        (await import('./upload.mjs')).mediaSignature(content.subarray(0, 32), 'video');
         await serial(async () => {
           const previous = await read();
           const replaced = previous.filter((item) => item.name === name);

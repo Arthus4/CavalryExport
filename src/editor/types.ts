@@ -31,6 +31,10 @@ export interface Composition {
   fields: CompField[];
 }
 export interface MotionBlock {
+  fadeIn?: number;
+  fadeOut?: number;
+  blackFadeIn?: number;
+  blackFadeOut?: number;
   lane?: number;
   id: string;
   compId: string;
@@ -38,6 +42,14 @@ export interface MotionBlock {
   duration: number;
 }
 export interface MediaBlock {
+  fadeIn?: number;
+  fadeOut?: number;
+  blackFadeIn?: number;
+  blackFadeOut?: number;
+  volume?: number;
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
   linkId?: string;
   muted?: boolean;
   sourceOffset?: number;

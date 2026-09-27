@@ -1,9 +1,6 @@
 {
   "version": 1,
   "name": "workspace",
-  "title": "Projets",
-  "description": "Écrans actuels et états de workspace, données fictives.",
-  "order": 14,
   "auto": false,
   "layout": {
     "rows": [
@@ -14,10 +11,31 @@
   },
   "nodes": [
     {
-      "frame": "workspace/projects"
+      "key": "n_1mbks7wlebqke",
+      "frame": "workspace/projects",
+      "x": 421,
+      "y": -12,
+      "w": 1280,
+      "h": 800
     },
     {
-      "frame": "workspace/empty"
+      "key": "n_dbwez3mq84rx",
+      "frame": "workspace/empty",
+      "x": 1838,
+      "y": 0,
+      "w": 1280,
+      "h": 800
+    },
+    {
+      "key": "n_18dppwr12v5qh5",
+      "frame": "workspace/b-index",
+      "x": 5273,
+      "y": 0,
+      "w": 1280,
+      "h": 800
     }
-  ]
+  ],
+  "order": 14,
+  "title": "Projets",
+  "description": "Écrans actuels et états de workspace, données fictives."
 }

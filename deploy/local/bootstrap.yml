@@ -1,9 +1,0 @@
-# Bootstrap only: this one-shot process initializes fresh named volumes as root.
-services:
-  node:
-    user: "0:0"
-    cap_drop: []
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
-    volumes:
-      - credentials:/run/cavalry:rw
-    command: ["node", "scripts/setup-local-node.mjs"]

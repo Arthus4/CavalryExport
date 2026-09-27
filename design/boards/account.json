@@ -1,9 +1,6 @@
 {
   "version": 1,
   "name": "account",
-  "title": "Compte",
-  "description": "Écrans actuels et états de account, données fictives.",
-  "order": 11,
   "auto": false,
   "layout": {
     "rows": [
@@ -14,16 +11,38 @@
   },
   "nodes": [
     {
-      "frame": "account/profile"
+      "key": "n_sipxv51lzxuoj",
+      "frame": "account/profile",
+      "x": 404,
+      "y": 0,
+      "w": 1280,
+      "h": 800
     },
     {
-      "frame": "account/security"
+      "key": "n_8itsp844fi7i",
+      "frame": "account/security",
+      "x": 1838,
+      "y": 0,
+      "w": 1280,
+      "h": 800
     },
     {
-      "frame": "account/assistant"
+      "key": "n_8lc5wuhcuvnw",
+      "frame": "account/assistant",
+      "x": 3271,
+      "y": 0,
+      "w": 1280,
+      "h": 800
     },
     {
-      "frame": "account/self-hosted"
+      "key": "n_6psiru1oay4mg",
+      "frame": "account/self-hosted",
+      "x": 4705,
+      "y": 0,
+      "w": 1280,
+      "h": 800
     }
-  ]
+  ],
+  "order": 11,
+  "description": "Écrans actuels et états de account, données fictives."
 }

@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { studioBots } from '../server/studio-bots.mjs';
-import { nodeProjects } from '../server/byoc/projects.mjs';
-import { migrate } from '../server/byoc/postgres.mjs';
+import { projectService } from '../server/projects.mjs';
+import { migrate } from '../server/database.mjs';
 import { PGlite } from '@electric-sql/pglite';
 import { randomUUID } from 'node:crypto';
 test('bots are owner-managed, scoped, revision-checked and revocable', async () => {
@@ -228,7 +228,7 @@ test('MCP exposes autonomous projects and scopes editing tools to the managed ed
         accountVersion: () => 'v1',
       },
       jobs = new Map();
-    const projects = await nodeProjects({
+    const projects = await projectService({
       db,
       dir,
       auth,

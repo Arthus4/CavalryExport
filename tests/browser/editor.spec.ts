@@ -4,9 +4,7 @@ import { openProject } from './helpers';
 test('phone: import a real Cavalry scene, edit live and download MP4', async ({ page }) => {
   test.setTimeout(240000);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route('**/api/deployment', (r) =>
-    r.fulfill({ json: { mode: 'standalone', projectStorage: 'local' } }),
-  );
+  await page.route('**/api/deployment', (r) => r.fulfill({ json: { mode: 'cloud', cloud: true } }));
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await openProject(page);
@@ -79,11 +77,17 @@ test('phone: import a real Cavalry scene, edit live and download MP4', async ({ 
     path: 'test-results/mobile-live.png',
     fullPage: true,
   });
+  const exportedProjectName = await page
+    .getByRole('textbox', { name: 'Project name', exact: true })
+    .inputValue();
   await page.getByRole('button', { name: 'Export', exact: true }).click();
-  await expect(page.getByRole('checkbox')).toHaveCount(3);
-  for (const box of await page.getByRole('checkbox').all()) await expect(box).toBeChecked();
+  const outputs = page.getByRole('region', { name: 'Outputs' });
+  await outputs.getByRole('button', { name: 'Add export configuration' }).click();
+  await outputs.getByRole('button', { name: 'Add export configuration' }).click();
+  await expect(outputs.getByLabel('File format 1')).toHaveValue('mp4');
+  await expect(outputs.getByLabel('Aspect ratio 3')).toHaveValue('square');
   const downloading = page.waitForEvent('download', { timeout: 90000 });
-  await page.getByRole('button', { name: 'Export project en MP4' }).click();
+  await page.getByRole('button', { name: 'Export project' }).click();
   const download = await downloading;
   expect(download.suggestedFilename()).toBe('cavalry-formats.zip');
   const zip = await readFile((await download.path())!);
@@ -93,14 +97,11 @@ test('phone: import a real Cavalry scene, edit live and download MP4', async ({ 
     expect(zip.includes(Buffer.from('cavalry-' + format + '.mp4'))).toBe(true);
   await expect(page.getByRole('progressbar')).toHaveCount(1);
   const activity = await page.evaluate(async () => (await fetch('/api/exports')).json());
-  expect(
-    activity.jobs
-      .filter((job: { status: string }) => job.status === 'complete')
-      .every(
-        (job: { name: string; kind: string }) =>
-          job.name.startsWith('Untitled') && job.kind === 'export',
-      ),
-  ).toBe(true);
+  const exports = activity.jobs.filter(
+    (job: { name: string; kind: string; status: string }) =>
+      job.name === exportedProjectName && job.kind === 'export' && job.status === 'complete',
+  );
+  expect(exports).toHaveLength(3);
   expect(errors).toEqual([]);
 });
 test('320px and desktop render without overflow', async ({ page }) => {

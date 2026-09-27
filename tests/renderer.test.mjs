@@ -9,7 +9,7 @@ import ffmpeg from 'ffmpeg-static';
 import { Renderer } from '../server/renderer.mjs';
 const exec = promisify(execFile);
 test(
-  'official Cavalry engine renders animation into a decodable MP4',
+  'official Cavalry engine renders animation into MP4 and alpha MOV',
   { timeout: 120000 },
   async () => {
     const dir = await mkdtemp(join(tmpdir(), 'cavalry-render-'));
@@ -59,6 +59,13 @@ test(
         'Animation frames must change',
       );
       assert.equal(progress.at(-1), 100);
+      scene.format = 'square';
+      const mov = await renderer.export([{ ...scene, ...metadata }], 'alpha', () => {}, {
+        alpha: true,
+        mov: true,
+      });
+      assert.ok(mov.endsWith('.mov'));
+      assert.ok((await readFile(mov)).length > 10000);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

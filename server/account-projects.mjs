@@ -1,8 +1,8 @@
 import { mkdir, readFile, writeFile, rename, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { body, send, origin, id, hash, object, HttpError } from './byoc/http.mjs';
-import { validateProject } from './byoc/project-model.mjs';
+import { body, send, origin, id, hash, object, HttpError } from './http.mjs';
+import { validateProject } from './project-model.mjs';
 
 // Only montage documents live here. There is no asset or render endpoint.
 export function accountProjectRepository(dir, { now = Date.now } = {}) {
@@ -123,6 +123,12 @@ export function accountProjectRepository(dir, { now = Date.now } = {}) {
     list,
     purgeTrash: sweep,
     listTrash: (owner) => list(owner, true),
+    emptyTrash: (owner) =>
+      serial(owner, async () => {
+        const projects = await list(owner, true);
+        for (const project of projects) await rm(path(owner, project.id), { force: true });
+        return projects.map((project) => project.id);
+      }),
     restore: (owner, key, expected) =>
       serial(owner, async () => {
         const p = await read(owner, key);
@@ -178,16 +184,15 @@ export function accountProjectRepository(dir, { now = Date.now } = {}) {
       }),
   };
 }
-export function accountProjects({ dir, auth, nodeUser, templatesFor, repository }) {
+export function accountProjects({ dir, auth, templatesFor, repository }) {
   const repo = repository || accountProjectRepository(dir);
   return async (req, res, path) => {
     if (path !== '/api/account/projects' && !path.startsWith('/api/account/projects/'))
       return false;
     try {
-      const delegated = nodeUser?.(req),
-        owner = delegated || auth.user(req);
+      const owner = auth.user(req);
       if (!owner) throw new HttpError(401, 'Sign in required.');
-      if (req.method !== 'GET' && !delegated) origin(req);
+      if (req.method !== 'GET') origin(req);
       if (path === '/api/account/projects' && req.method === 'GET') {
         send(res, 200, { projects: await repo.list(owner) });
         return true;

@@ -1,3 +1,4 @@
+import ClipEffects from '../editor/ClipEffects';
 import { AppHeader } from '../UI';
 import Brand from '../Brand';
 import { laneOf } from '../editor/utils';
@@ -14,7 +15,9 @@ import { useState, useRef, useEffect } from 'react';
 import type { Composition, MotionBlock, MediaBlock, Resolution, Source } from '../editor/types';
 import { useCatalog } from '../templates/Catalog';
 import Dialog from '../templates/Dialog';
+import AnimatedSelection from '../workspace/AnimatedSelection';
 type Props = {
+  onMediaEffects: (id: string, patch: Partial<MediaBlock>) => void;
   sources: Source[];
   onImportMedia: (files: File[]) => Promise<void>;
   onAddSource: (source: Source) => void;
@@ -211,13 +214,24 @@ export default function MobileEditor(p: Props) {
               onChange={(e) => p.onName(e.target.value)}
             />
           </label>
-          <div className="mobile-format-bar">
+          <AnimatedSelection className="mobile-format-bar" label="Project format">
             {(['landscape', 'portrait', 'square'] as Resolution[]).map((r) => (
-              <button key={r} title={r} aria-pressed={p.format === r} onClick={() => p.onFormat(r)}>
-                <span className={'format-icon ' + r} aria-hidden="true" />
+              <button
+                key={r}
+                aria-label={
+                  r === 'landscape'
+                    ? 'Landscape 16:9'
+                    : r === 'portrait'
+                      ? 'Portrait 9:16'
+                      : 'Square 1:1'
+                }
+                aria-pressed={p.format === r}
+                onClick={() => p.onFormat(r)}
+              >
+                {r === 'landscape' ? '16:9' : r === 'portrait' ? '9:16' : '1:1'}
               </button>
             ))}
-          </div>
+          </AnimatedSelection>
         </div>
         {error && (
           <div role="alert">
@@ -467,11 +481,17 @@ export default function MobileEditor(p: Props) {
           {lanePicker}
           <p>{allBlocks.find((b) => b.id === p.selectedId)?.duration} s</p>
           {selected && 'track' in selected && (
-            <AudioProperties
-              block={selected}
-              source={selected.source ?? p.sources.find((s) => s.name === selected.name)}
-              onAction={(action) => p.onAudioAction(selected.id, action)}
-            />
+            <>
+              <ClipEffects
+                block={selected}
+                onChange={(patch) => p.onMediaEffects(selected.id, patch)}
+              />
+              <AudioProperties
+                block={selected}
+                source={selected.source ?? p.sources.find((s) => s.name === selected.name)}
+                onAction={(action) => p.onAudioAction(selected.id, action)}
+              />
+            </>
           )}{' '}
           <button
             onClick={() => {

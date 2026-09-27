@@ -1,8 +1,8 @@
 {
   "version": 1,
   "name": "companion",
-  "title": "Companion",
-  "description": "Écrans actuels et états de companion, données fictives.",
+  "title": "CavalryExport Desktop",
+  "description": "Synchronisation cloud, activité et réglages. Aucun rendu local.",
   "order": 13,
   "auto": false,
   "layout": {
@@ -18,12 +18,6 @@
     },
     {
       "frame": "companion/settings"
-    },
-    {
-      "frame": "companion/model"
-    },
-    {
-      "frame": "companion/messaging"
     },
     {
       "frame": "companion/empty"

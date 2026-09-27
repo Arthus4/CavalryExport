@@ -1,6 +1,7 @@
+import { hasSameOrigin } from './http.mjs';
 import { teamWorkspace, teamTools } from './team-workspace.mjs';
 import { sequenceTools } from './offline-sequences.mjs';
-import { projectTools } from './byoc/projects.mjs';
+import { projectTools } from './projects.mjs';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -178,17 +179,9 @@ export async function studioBots({
         res.end(JSON.stringify(data));
       };
       try {
-        if (req.headers.origin) {
-          let allowed = false;
-          try {
-            const origin = new URL(req.headers.origin);
-            allowed =
-              ['http:', 'https:'].includes(origin.protocol) && origin.host === req.headers.host;
-          } catch {}
-          if (!allowed) {
-            send(403, { error: 'Origin not allowed.' });
-            return true;
-          }
+        if (req.headers.origin && !hasSameOrigin(req)) {
+          send(403, { error: 'Origin not allowed.' });
+          return true;
         }
         const user = auth.user(req),
           match = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization || ''),

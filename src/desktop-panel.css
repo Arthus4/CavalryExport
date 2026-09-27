@@ -43,17 +43,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.desktop-home .desktop-check-update {
-  justify-content: flex-start;
-  gap: var(--space-3);
-  min-height: var(--control-touch);
-  padding: 0 var(--panel-padding);
-  width: 100%;
-  text-align: left;
-}
-.desktop-check-update > svg {
-  color: var(--color-text-muted);
-}
 .desktop-window-actions {
   display: flex;
   flex: none;
@@ -95,9 +84,6 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-2);
 }
-.desktop-launch-single {
-  grid-template-columns: minmax(0, 1fr);
-}
 .desktop-home .desktop-open,
 .desktop-home .desktop-assistant-open {
   min-width: 0;
@@ -113,20 +99,12 @@
   padding: var(--space-1) var(--space-4);
   margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-4));
 }
-.desktop-home > .desktop-content:has(.desktop-activity-view:not([hidden])) {
-  overflow: hidden;
-}
 .desktop-content > section {
   flex-shrink: 0;
   min-width: 0;
 }
 .desktop-home [hidden] {
   display: none !important;
-}
-.desktop-activity-view {
-  display: flex;
-  flex: 1;
-  min-height: 0;
 }
 .desktop-preferences {
   flex: none;
@@ -259,58 +237,6 @@
 .desktop-home .desktop-section-heading > .desktop-text-button {
   color: var(--color-accent-text);
 }
-.desktop-home .desktop-refresh {
-  box-sizing: border-box;
-  width: var(--desktop-account-control);
-  height: var(--desktop-account-control);
-  min-height: var(--desktop-account-control);
-  border-radius: var(--radius-compact);
-  opacity: 1;
-}
-.desktop-refresh[aria-busy='true'] > svg {
-  animation: desktop-spin 1s linear infinite;
-}
-.desktop-working-folder,
-.desktop-home .desktop-check-update {
-  display: flex;
-  align-items: center;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
-}
-.desktop-home .desktop-folder-path {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-2);
-  flex: 1;
-  min-width: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: calc(var(--radius-panel) - 1px) 0 0 calc(var(--radius-panel) - 1px);
-  text-align: left;
-  white-space: nowrap;
-  line-height: 1.5;
-  color: var(--color-text);
-  background: transparent;
-}
-.desktop-folder-path > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: var(--text-small);
-}
-.desktop-home .desktop-working-folder > .desktop-text-button {
-  align-self: stretch;
-  flex: none;
-  padding-inline: var(--space-3);
-  border: 0;
-  border-radius: 0 calc(var(--radius-panel) - 1px) calc(var(--radius-panel) - 1px) 0;
-  color: var(--color-accent-text);
-}
-.desktop-folder-path > svg {
-  color: var(--color-text-muted);
-}
 .desktop-home > footer {
   min-width: 0;
   padding: var(--space-1) 0 0;
@@ -347,16 +273,6 @@
   flex: 1;
   text-align: left;
   color: var(--color-text);
-}
-.desktop-account-chevron {
-  display: grid;
-  place-items: center;
-  width: var(--space-4);
-  height: var(--space-4);
-  color: var(--color-text-muted);
-}
-.desktop-account-trigger[aria-expanded='true'] .desktop-account-chevron {
-  transform: rotate(180deg);
 }
 .desktop-home .desktop-account-trigger[aria-expanded='true'] {
   background: var(--color-surface-3);
@@ -423,35 +339,11 @@
   border-color: transparent;
 }
 .desktop-home .desktop-icon-button:hover:not(:disabled),
-.desktop-home .desktop-text-button:hover:not(:disabled),
-.desktop-home .desktop-status-button:hover:not(:disabled) {
+.desktop-home .desktop-text-button:hover:not(:disabled) {
   border-color: transparent;
 }
 .desktop-home :is(button, input, select, summary):focus-visible {
   outline-offset: 2px;
-}
-.desktop-home .desktop-working-folder > button:focus-visible {
-  outline-offset: -3px;
-}
-.desktop-update {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  font-size: var(--text-small);
-}
-.desktop-update > div {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: var(--space-1);
-}
-.desktop-update small {
-  color: var(--color-text-dim);
-  overflow-wrap: anywhere;
 }
 @media (prefers-reduced-motion: reduce) {
   .desktop-home button {
@@ -463,9 +355,10 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
-  padding: calc(var(--page-padding) + var(--control-compact) + var(--space-6)) var(--page-padding)
-    var(--space-6);
+  padding: var(--page-padding);
+  text-align: center;
   background: var(--color-background);
   color: var(--color-text);
   font-family: var(--font-sans);
@@ -485,9 +378,9 @@
 }
 .desktop-spinner {
   display: block;
-  width: 32px;
-  height: 32px;
-  border: 2px solid var(--color-border);
+  width: 128px;
+  height: 128px;
+  border: 8px solid var(--color-border);
   border-top-color: var(--color-accent);
   border-radius: 50%;
   animation: desktop-spin 1s linear infinite;
@@ -498,8 +391,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .desktop-spinner,
-  .desktop-refresh[aria-busy='true'] > svg {
+  .desktop-spinner {
     animation: none;
   }
 }

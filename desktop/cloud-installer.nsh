@@ -14,7 +14,7 @@
     ${if} $R1 < 30
       Goto cloud_wait
     ${endif}
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Cavalry Export is finishing its transfers. Wait, then retry." IDRETRY cloud_wait
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "CavalryExport Desktop is finishing its transfers. Wait, then retry." IDRETRY cloud_wait
     Abort
   cloud_not_running:
 !macroend

@@ -6,7 +6,7 @@ import ThemeToggle from './ThemeToggle';
 import DesktopActivity from './DesktopActivity';
 import Toast from './Toast';
 import I from './editor/Icons';
-import { api } from './templates/Catalog';
+import { api } from './api';
 import './desktop-panel.css';
 import './admin.css';
 
@@ -20,11 +20,15 @@ type SyncState = {
   error: string;
   update?: { current: string; status: string; version: string | null; error: string };
 };
-export default function CloudDesktopHome() {
+export default function CloudDesktopHome({
+  initialView = 'activity',
+}: {
+  initialView?: 'activity' | 'settings';
+}) {
   const account = useContext(AccountContext),
     menu = useId();
   const [state, setState] = useState<SyncState | null>(null),
-    [settings, setSettings] = useState(false),
+    [settings, setSettings] = useState(initialView === 'settings'),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [connectionError, setConnectionError] = useState('');
@@ -79,7 +83,7 @@ export default function CloudDesktopHome() {
         <div className="desktop-brand">
           <Brand markOnly />
         </div>
-        <nav className="desktop-window-actions" aria-label="Companion controls">
+        <nav className="desktop-window-actions" aria-label="Desktop controls">
           <ThemeToggle />
           <IconButton
             className="desktop-icon-button"
@@ -90,7 +94,7 @@ export default function CloudDesktopHome() {
           </IconButton>
           <IconButton
             className="desktop-icon-button desktop-window-close"
-            label="Hide companion"
+            label="Hide CavalryExport Desktop"
             onClick={() => void action('hide')}
           >
             <I.Close />
